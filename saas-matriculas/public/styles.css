@@ -165,3 +165,21 @@ dialog::backdrop { background: rgba(15, 23, 42, .45); }
 /* Casillas en línea con su texto */
 input[type=checkbox] { width: auto; margin: 0 .4rem 0 0; vertical-align: middle; }
 label.casilla { display: inline-flex; align-items: center; min-width: 0; padding-bottom: .55rem; font-weight: 500; }
+
+/* Demo en el navegador */
+.demo-aviso { background: var(--aviso-fondo); color: var(--aviso); border-radius: 8px; padding: .5rem .8rem; margin-bottom: 1rem; font-size: .88rem; display: flex; gap: .75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+textarea.csv { min-height: 260px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; white-space: pre; }
+
+/* Móvil: menú en una fila desplazable y columnas que no desbordan */
+.rejilla-2 > *, .kpis > * { min-width: 0; }
+@media (max-width: 900px) {
+  .lateral { flex-wrap: nowrap; overflow-x: auto; gap: .15rem; }
+  .lateral a, .logo { flex: none; }
+  .academia-nombre { display: none; }
+  .lateral .pie { flex: none; display: flex; gap: .5rem; align-items: center; white-space: nowrap; }
+  .lateral .pie br, .lateral .pie .peque { display: none; }
+  .lateral .pie button { margin-top: 0; }
+  .rejilla-2 { grid-template-columns: minmax(0, 1fr); }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi .valor { font-size: 1.3rem; }
+}

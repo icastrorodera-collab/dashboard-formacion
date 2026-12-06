@@ -1,7 +1,7 @@
 'use strict';
 // Utilidades de dinero, fechas y validación.
 
-const TZ = process.env.TZ_ACADEMIA || 'Europe/Madrid';
+const TZ = (typeof process !== 'undefined' && process.env.TZ_ACADEMIA) || 'Europe/Madrid';
 
 class HttpError extends Error {
   constructor(status, mensaje) {

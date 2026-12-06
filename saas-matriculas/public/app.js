@@ -24,6 +24,20 @@ const METODOS = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Tran
 const hoyLocal = () => new Date().toLocaleDateString('sv-SE');
 const hoy = () => estado.hoy || hoyLocal();
 const esAdmin = () => estado.usuario?.rol === 'admin';
+/** En la demo del navegador (window.AULA_DEMO) la ruta se guarda en memoria, sin tocar la URL. */
+const DEMO = window.AULA_DEMO || null;
+let rutaDemo = '#/panel';
+const rutaActual = () => (DEMO ? rutaDemo : location.hash) || '#/panel';
+function navegar(destino) {
+  if (DEMO) {
+    rutaDemo = destino || '#/panel';
+    if (document.getElementById('modal').open) cerrarModal();
+    window.scrollTo(0, 0);
+    return render();
+  }
+  if (location.hash === destino) return render();
+  location.hash = destino; // hashchange vuelve a pintar
+}
 
 function estadoCuota(c) {
   if (c.estado === 'pendiente' && c.fecha_vencimiento < hoy()) return 'vencida';
@@ -103,7 +117,7 @@ async function render() {
   }
   if (!estado.usuario) { app.innerHTML = vistaAcceso().s; return; }
 
-  const hash = location.hash || '#/panel';
+  const hash = rutaActual();
   let contenido;
   try {
     const r = RUTAS.find(([re]) => re.test(hash));
@@ -132,7 +146,8 @@ function layout(hash, contenido) {
       <div class="pie">${estado.usuario.nombre}<br><span class="peque">${estado.usuario.rol === 'admin' ? 'Administración' : 'Secretaría'}</span><br>
         <button class="enlace" data-accion="salir">Cerrar sesión</button></div>
     </nav>
-    <main>${contenido}</main>
+    <main>${DEMO ? html`<div class="demo-aviso no-imprimir">Demo con datos ficticios. Lo que cambies se guarda solo en este navegador.
+      <button class="mini" data-accion="demo-reiniciar">Restablecer datos</button></div>` : ''}${contenido}</main>
   </div>`;
 }
 
@@ -155,6 +170,7 @@ function vistaAcceso() {
       <form data-form="${registro ? 'registro' : 'login'}">
         <div><img src="/favicon.svg" alt="" width="40" height="40"></div>
         <h1>${registro ? 'Crea la cuenta de tu academia' : 'Inicia sesión'}</h1>
+        ${DEMO && !registro ? html`<p class="demo-aviso">Demo: <strong>demo@academia.test</strong> o <strong>secretaria@academia.test</strong>, contraseña <strong>demo1234</strong></p>` : ''}
         <div class="error-form oculto"></div>
         ${registro ? html`
           <label>Nombre de la academia<input name="academia" required maxlength="200" autocomplete="organization"></label>
@@ -217,6 +233,10 @@ async function vistaPanel() {
           : html`<p class="suave">Todavía no se ha registrado ningún pago.</p>`}
       </section>
     </div>`;
+}
+
+function enlaceCsv(url, texto) {
+  return DEMO ? html`<button data-accion="exportar" data-url="${url}">${texto}</button>` : html`<a class="boton" href="${url}">${texto}</a>`;
 }
 
 function kpi(etiqueta, valor, detalle, alerta) {
@@ -322,7 +342,7 @@ function tablaCuotas(cuotas, { conAlumno = true } = {}) {
           <button class="mini primario" data-accion="cobrar" data-id="${c.id}">Cobrar</button>
           <button class="mini" data-accion="editar-cuota" data-id="${c.id}" data-concepto="${c.concepto}"
             data-importe="${eurInput(c.importe_cent)}" data-vencimiento="${c.fecha_vencimiento}">Editar</button>
-          ${e === 'vencida' && c.alumno_email ? html`<a class="boton mini" href="${mailto(c)}">Recordar</a>` : ''}
+          ${e === 'vencida' && c.alumno_email ? html`<a class="boton mini" href="${mailto(c)}" title="Email a ${c.alumno_email}">Recordar</a>` : ''}
           ${esAdmin() && !c.pagado_cent ? html`<button class="mini peligro" data-accion="anular-cuota" data-id="${c.id}">Anular</button>` : ''}` : ''}
         </div></td></tr>`;
     }),
@@ -495,7 +515,7 @@ async function vistaCobros() {
   const pest = [['vencida', 'Vencidas'], ['pendiente', 'Todas las pendientes'], ['pagada', 'Pagadas'], ['anulada', 'Anuladas']];
   return html`
     <div class="cabecera"><h1>Cobros</h1>
-      <div class="acciones"><a class="boton" href="/api/export/cuotas.csv">Exportar pendientes (CSV)</a></div></div>
+      <div class="acciones">${enlaceCsv('/api/export/cuotas.csv', 'Exportar pendientes (CSV)')}</div></div>
     <div class="carta">
       <div class="pestanas">${pest.map(([v, t]) => html`<button class="${f.estado === v ? 'activo' : ''}" data-accion="filtro" data-filtro-clave="cobros.estado" data-valor="${v}">${t}</button>`)}</div>
       <div class="filtros">
@@ -517,7 +537,7 @@ async function vistaPagos() {
   for (const p of pagos) if (!p.anulado) porMetodo[p.metodo] = (porMetodo[p.metodo] || 0) + p.importe_cent;
   return html`
     <div class="cabecera"><h1>Pagos recibidos</h1>
-      <div class="acciones"><a class="boton" href="/api/export/pagos.csv?${qs}">Exportar (CSV)</a></div></div>
+      <div class="acciones">${enlaceCsv(`/api/export/pagos.csv?${qs}`, 'Exportar (CSV)')}</div></div>
     <div class="carta">
       <div class="filtros">
         <label>Desde<input type="date" data-filtro="pagos.desde" value="${f.desde}"></label>
@@ -625,17 +645,20 @@ const cerrarModal = () => document.getElementById('modal').close();
 const FORMULARIOS = {
   async login(d) {
     await api('/api/login', { metodo: 'POST', datos: d });
-    estado.usuario = undefined; location.hash = '#/panel'; render();
+    estado.usuario = undefined; navegar('#/panel');
   },
   async registro(d) {
     await api('/api/registro', { metodo: 'POST', datos: d });
-    estado.usuario = undefined; location.hash = '#/cursos'; render();
+    estado.usuario = undefined; navegar('#/cursos');
     setTimeout(() => aviso('¡Cuenta creada! Empieza creando tus cursos.'), 300);
   },
   async alumno(d, id) {
-    if (id) await api(`/api/alumnos/${id}`, { metodo: 'PUT', datos: d });
-    else { const r = await api('/api/alumnos', { metodo: 'POST', datos: d }); location.hash = `#/alumnos/${r.id}`; }
-    cerrarModal(); aviso('Alumno guardado'); render();
+    if (id) {
+      await api(`/api/alumnos/${id}`, { metodo: 'PUT', datos: d });
+      cerrarModal(); aviso('Alumno guardado'); return render();
+    }
+    const r = await api('/api/alumnos', { metodo: 'POST', datos: d });
+    cerrarModal(); aviso('Alumno guardado'); navegar(`#/alumnos/${r.id}`);
   },
   async curso(d, id) {
     if (id) await api(`/api/cursos/${id}`, { metodo: 'PUT', datos: d });
@@ -645,7 +668,7 @@ const FORMULARIOS = {
   async matricula(d) {
     await api('/api/matriculas', { metodo: 'POST', datos: d });
     cerrarModal(); aviso('Matrícula creada y cuotas generadas');
-    location.hash = `#/alumnos/${d.alumno_id}`; render();
+    navegar(`#/alumnos/${d.alumno_id}`);
   },
   async cobro(d, id) {
     const r = await api('/api/pagos', { metodo: 'POST', datos: { ...d, cuota_id: id } });
@@ -671,23 +694,48 @@ const FORMULARIOS = {
     await api('/api/academia', { metodo: 'PUT', datos: d });
     estado.usuario = undefined; aviso('Datos guardados'); render();
   },
+  async confirmar() {
+    const { ruta, datos, ok } = pendienteConfirmar;
+    await api(ruta, { metodo: 'POST', datos });
+    cerrarModal(); aviso(ok); render();
+  },
+  nada() { cerrarModal(); },
+  async reiniciar() {
+    await DEMO.restablecer();
+    cerrarModal(); estado.usuario = undefined; aviso('Datos de ejemplo restablecidos'); navegar('#/panel');
+  },
   async usuario(d) {
     await api('/api/usuarios', { metodo: 'POST', datos: d });
     cerrarModal(); aviso('Usuario creado'); render();
   },
 };
 
-async function confirmarYPost(texto, ruta, datos, ok) {
-  if (!confirm(texto)) return;
-  try { await api(ruta, { metodo: 'POST', datos }); aviso(ok); render(); } catch (e) { aviso(e.message, true); }
+let pendienteConfirmar = null;
+function confirmarYPost(texto, ruta, datos, ok) {
+  pendienteConfirmar = { ruta, datos, ok };
+  modal('Confirmar', 'confirmar', html`<p>${texto}</p>`, { textoBoton: 'Sí, continuar' });
 }
 
 const ACCIONES = {
   cerrar: cerrarModal,
   'cerrar-y-seguir': cerrarModal,
-  imprimir: () => window.print(),
+  imprimir: () => (DEMO ? aviso('En la demo no se puede imprimir. En la aplicación instalada se abre el diálogo de impresión o PDF.') : window.print()),
+  async exportar(ds) {
+    const texto = await (await fetch(ds.url, { credentials: 'same-origin' })).text();
+    modal('Exportación CSV', 'nada', html`<p class="ayuda">En la aplicación instalada se descarga como fichero. Aquí puedes copiarlo y pegarlo en una hoja de cálculo.</p>
+      <textarea id="csv-texto" class="csv" readonly>${texto.replace(/^\uFEFF/, '')}</textarea>
+      <p><button type="button" data-accion="copiar-csv">Copiar al portapapeles</button></p>`, { textoBoton: 'Cerrar' });
+  },
+  async 'copiar-csv'() {
+    const caja = document.getElementById('csv-texto');
+    try { await navigator.clipboard.writeText(caja.value); aviso('Copiado'); } catch { caja.select(); aviso('Selecciona el texto y cópialo con Ctrl+C / Cmd+C'); }
+  },
+  'demo-reiniciar': () => {
+    pendienteConfirmar = null;
+    modal('Restablecer la demo', 'reiniciar', html`<p>Se borrarán los cambios que hayas hecho y se cargarán de nuevo los datos de ejemplo.</p>`, { textoBoton: 'Restablecer' });
+  },
   'modo-acceso': () => { estado.modoAcceso = estado.modoAcceso === 'login' ? 'registro' : 'login'; render(); },
-  async salir() { await api('/api/logout', { metodo: 'POST' }).catch(() => {}); estado.usuario = null; location.hash = ''; render(); },
+  async salir() { await api('/api/logout', { metodo: 'POST' }).catch(() => {}); estado.usuario = null; navegar('#/panel'); },
   filtro(ds) { const [v, k] = ds.filtroClave.split('.'); estado.filtros[v][k] = ds.valor; render(); },
   'nuevo-alumno': () => formAlumno(),
   async 'editar-alumno'(ds) { formAlumno((await api(`/api/alumnos/${ds.id}`)).alumno); },
@@ -736,13 +784,16 @@ document.addEventListener('click', async (e) => {
   if (el) {
     const fn = ACCIONES[el.dataset.accion];
     if (!fn) return;
-    if (el.tagName !== 'A') e.preventDefault();
+    if (el.tagName !== 'A' || DEMO) e.preventDefault();
+    if (el.tagName === 'A' && DEMO && el.getAttribute('href').startsWith('#')) navegar(el.getAttribute('href'));
     try { await fn(el.dataset, e); } catch (err) { aviso(err.message, true); }
     return;
   }
+  const enlace = e.target.closest('a[href^="#"]');
+  if (enlace && DEMO) { e.preventDefault(); return navegar(enlace.getAttribute('href')); }
   if (e.target.closest('a, button, input, select, label')) return;
   const fila = e.target.closest('[data-ir]');
-  if (fila) location.hash = fila.dataset.ir;
+  if (fila) navegar(fila.dataset.ir);
 });
 
 document.addEventListener('submit', async (e) => {
@@ -783,5 +834,5 @@ function alFiltrar(e) {
 document.addEventListener('input', (e) => { if (e.target.type === 'search') alFiltrar(e); });
 document.addEventListener('change', (e) => { if (e.target.type !== 'search') alFiltrar(e); });
 
-window.addEventListener('hashchange', () => { if (document.getElementById('modal').open) cerrarModal(); render(); });
+if (!DEMO) window.addEventListener('hashchange', () => { if (document.getElementById('modal').open) cerrarModal(); render(); });
 render();

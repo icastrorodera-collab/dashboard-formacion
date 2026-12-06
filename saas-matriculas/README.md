@@ -36,6 +36,12 @@ npm start       # http://localhost:3000
 npm test        # pruebas automáticas
 ```
 
+Demo sin servidor (todo en el navegador, con los mismos módulos de `src/`):
+
+```bash
+npm run build:demo   # genera demo-build/: ábrela en un servidor estático cualquiera
+```
+
 Acceso de demostración: `demo@academia.test` / `demo1234` (administración) y
 `secretaria@academia.test` / `demo1234` (secretaría).
 
@@ -58,7 +64,10 @@ src/db.js         Esquema SQLite y vista v_cuotas (pagado/pendiente calculado)
 src/auth.js       Contraseñas con scrypt, sesiones con token opaco (guardado como hash)
 src/util.js       Dinero en céntimos, fechas, validaciones, CSV
 public/           Interfaz web (SPA sin dependencias)
-scripts/seed.js   Datos de demostración
+src/demo-datos.js Datos ficticios de demostración (los usan seed.js y la demo)
+scripts/seed.js   Crea la base de datos de demostración
+demo/             Adaptadores para la demo en el navegador (sql.js en lugar de node:sqlite)
+scripts/build-demo.js  Empaqueta la demo en demo-build/
 test/             Pruebas con node:test
 ```
 
