@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hojas Sueltas · Marketplace de libros</title>
+<style>
+  :root {
+    --ink: #1f1b16;
+    --muted: #6f665c;
+    --paper: #faf6ef;
+    --card: #ffffff;
+    --line: #e6ddd0;
+    --brand: #7a2e1f;
+    --brand-2: #a8432c;
+    --ok: #2f6b3a;
+    --warn: #9a6a00;
+    --danger: #a12a2a;
+    --radius: 10px;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(0,0,0,.05);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--paper); line-height: 1.45; }
+  a { color: var(--brand); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; line-height: 1.2; margin: 0 0 .5em; }
+
+  /* Header */
+  header { background: var(--ink); color: #fff; position: sticky; top: 0; z-index: 20; }
+  .bar { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; gap: 16px; padding: 12px 20px; flex-wrap: wrap; }
+  .logo { font-family: Georgia, serif; font-size: 1.35rem; font-weight: 700; color: #fff; text-decoration: none; white-space: nowrap; }
+  .logo span { color: #e8a38f; }
+  .search { flex: 1; min-width: 200px; display: flex; }
+  .search input { width: 100%; padding: 9px 12px; border-radius: 8px; border: 0; }
+  nav.main { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav.main a { color: #f3ece2; text-decoration: none; padding: 7px 10px; border-radius: 8px; font-size: .95rem; white-space: nowrap; }
+  nav.main a:hover, nav.main a.active { background: rgba(255,255,255,.12); }
+  .badge { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--brand-2); color: #fff; font-size: .75rem; text-align: center; margin-left: 4px; }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 20px 60px; }
+
+  /* Layout */
+  .catalog { display: grid; grid-template-columns: 240px 1fr; gap: 24px; }
+  @media (max-width: 820px) { .catalog { grid-template-columns: 1fr; } }
+  aside.filters { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; align-self: start; position: sticky; top: 80px; }
+  @media (max-width: 820px) { aside.filters { position: static; } }
+  aside.filters h3 { font-size: 1rem; margin-top: 14px; }
+  aside.filters h3:first-child { margin-top: 0; }
+  aside.filters label { display: block; font-size: .92rem; margin: 3px 0; cursor: pointer; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row input[type=number] { width: 100%; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+  .muted { color: var(--muted); }
+  .small { font-size: .88rem; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
+  @media (max-width: 520px) { .grid { grid-template-columns: repeat(2, 1fr); gap: 12px; } .cover .ct { font-size: .9rem; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow); transition: transform .12s; }
+  .card:hover { transform: translateY(-2px); }
+  .card .body { padding: 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .card .title { font-weight: 600; text-decoration: none; color: var(--ink); }
+  .card .price { font-size: 1.15rem; font-weight: 700; margin-top: auto; }
+  .card .actions { display: flex; gap: 6px; margin-top: 8px; }
+
+  .cover { aspect-ratio: 2/3; display: flex; flex-direction: column; justify-content: space-between; padding: 14px 12px; color: #fff; text-decoration: none; position: relative; }
+  .cover::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: rgba(0,0,0,.18); }
+  .cover .ct { font-family: Georgia, serif; font-size: 1.05rem; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .cover .ca { font-size: .8rem; opacity: .9; }
+  .cover.big { width: 240px; max-width: 100%; border-radius: 6px; box-shadow: var(--shadow); }
+  .cover.big .ct { font-size: 1.4rem; }
+  .cover.mini { width: 52px; aspect-ratio: 2/3; padding: 4px; border-radius: 3px; flex-shrink: 0; }
+  .cover.mini .ct, .cover.mini .ca { display: none; }
+
+  .tag { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 20px; background: #f1e9dd; color: #5a4a36; }
+  .tag.cond-nuevo { background: #dff0e2; color: var(--ok); }
+  .tag.cond-como-nuevo { background: #e4effa; color: #24527a; }
+  .tag.cond-aceptable { background: #fbefd5; color: var(--warn); }
+  .tag.st-pendiente { background: #fbefd5; color: var(--warn); }
+  .tag.st-enviado { background: #e4effa; color: #24527a; }
+  .tag.st-entregado { background: #dff0e2; color: var(--ok); }
+  .tag.st-cancelado { background: #f6dede; color: var(--danger); }
+
+  .btn { border: 1px solid var(--brand); background: var(--brand); color: #fff; padding: 8px 14px; border-radius: 8px; cursor: pointer; text-decoration: none; display: inline-block; font-size: .93rem; }
+  .btn:hover { background: var(--brand-2); border-color: var(--brand-2); }
+  .btn.ghost { background: transparent; color: var(--brand); }
+  .btn.ghost:hover { background: #f5ebe4; }
+  .btn.sm { padding: 5px 10px; font-size: .85rem; }
+  .btn.danger { background: var(--danger); border-color: var(--danger); }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .icon-btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 9px; cursor: pointer; }
+  .icon-btn.on { color: var(--danger); border-color: #e8c2c2; background: #fff5f5; }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); margin-bottom: 18px; }
+  .detail { display: grid; grid-template-columns: 260px 1fr; gap: 28px; }
+  @media (max-width: 700px) { .detail { grid-template-columns: 1fr; } }
+  .side { display: grid; grid-template-columns: 1fr 320px; gap: 20px; }
+  @media (max-width: 760px) { .side { grid-template-columns: 1fr; } }
+  dl.spec { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 12px 0; font-size: .95rem; }
+  dl.spec dt { color: var(--muted); }
+  dl.spec dd { margin: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: .85rem; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .table-wrap { overflow-x: auto; }
+  table.cart { table-layout: fixed; min-width: 520px; }
+  aside.filters summary { font-family: Georgia, serif; font-weight: 700; cursor: pointer; display: none; }
+  @media (max-width: 820px) { aside.filters summary { display: block; } aside.filters details[open] summary { margin-bottom: 10px; } }
+
+  form.stack { display: grid; gap: 12px; }
+  form.stack label { display: grid; gap: 4px; font-size: .92rem; font-weight: 600; }
+  form.stack input, form.stack select, form.stack textarea, .filters input, .filters select, .toolbar select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 400; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 600px) { .two { grid-template-columns: 1fr; } }
+  .err { color: var(--danger); font-size: .85rem; font-weight: 400; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .stat .v { font-size: 1.5rem; font-weight: 700; font-family: Georgia, serif; }
+  .stat .l { color: var(--muted); font-size: .85rem; }
+
+  .stars { color: #c98a00; letter-spacing: 1px; }
+  .seller-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tabs a { padding: 7px 14px; border-radius: 20px; text-decoration: none; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  .tabs a.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .empty { text-align: center; padding: 50px 20px; color: var(--muted); }
+  .notice { background: #fff8e6; border: 1px solid #f0dca8; padding: 10px 14px; border-radius: 8px; font-size: .9rem; }
+
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(120px); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 8px; transition: transform .25s; z-index: 50; }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 20px; border-top: 1px solid var(--line); }
+  .qty { width: 64px; padding: 5px; border: 1px solid var(--line); border-radius: 6px; }
+  .rating-input { display: flex; gap: 2px; font-size: 1.5rem; cursor: pointer; color: #c98a00; }
+  .rating-input span { user-select: none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="logo" href="#/">Hojas <span>Sueltas</span></a>
+    <form class="search" id="searchForm" role="search">
+      <input id="q" type="search" placeholder="Busca por título, autor o ISBN…" aria-label="Buscar libros">
+    </form>
+    <nav class="main" id="nav"></nav>
+  </div>
+</header>
+<main id="app"></main>
+<footer>Hojas Sueltas · Marketplace de libros nuevos y de segunda mano · Demo: los datos se guardan solo en este navegador. <a href="#" id="resetDemo">Restablecer datos de ejemplo</a></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   Configuración
+   ============================================================ */
+const STORE_KEY = "hojas-sueltas-v1";
+const COMMISSION = 0.08;          // comisión de la plataforma sobre ventas
+const SHIPPING = 3.90;            // envío por vendedor
+const FREE_SHIPPING_FROM = 35;    // envío gratis por vendedor a partir de este importe
+const ME = "u-me";
+
+const GENRES = ["Novela", "Clásicos", "Poesía", "Ensayo", "Historia", "Ciencia", "Infantil y juvenil", "Cómic", "Cocina", "Viajes"];
+const CONDITIONS = [
+  { id: "nuevo", label: "Nuevo" },
+  { id: "como-nuevo", label: "Como nuevo" },
+  { id: "buen-estado", label: "Buen estado" },
+  { id: "aceptable", label: "Aceptable" },
+];
+const STATUS_LABEL = { pendiente: "Pendiente de envío", enviado: "Enviado", entregado: "Entregado", cancelado: "Cancelado" };
+const PALETTE = ["#7a2e1f", "#24527a", "#2f6b3a", "#5b3a7a", "#9a6a00", "#3b4d5c", "#8a3b5e", "#1f6b6b", "#6b4a2f", "#40406b"];
+
+/* ============================================================
+   Datos de ejemplo (vendedores ficticios; títulos de dominio público)
+   ============================================================ */
+function seed() {
+  const users = [
+    { id: ME, name: "Tú", city: "Madrid", type: "particular", joined: "2026-01-10" },
+    { id: "u-desvan", name: "Librería El Desván", city: "Madrid", type: "librería", joined: "2024-03-02" },
+    { id: "u-segunda", name: "Lecturas de Segunda", city: "Valencia", type: "librería", joined: "2023-11-15" },
+    { id: "u-marta", name: "Marta R.", city: "Sevilla", type: "particular", joined: "2025-06-21" },
+    { id: "u-tinta", name: "Papel y Tinta", city: "Bilbao", type: "librería", joined: "2022-09-08" },
+    { id: "u-jorge", name: "Jorge P.", city: "Zaragoza", type: "particular", joined: "2025-02-11" },
+  ];
+  const L = (id, title, author, genre, year, condition, price, stock, sellerId, description, lang = "Español", binding = "Tapa blanda") =>
+    ({ id, title, author, genre, year, condition, price, stock, sellerId, description, lang, binding, isbn: "", createdAt: "2026-11-" + String(1 + (id.charCodeAt(id.length - 1) % 28)).padStart(2, "0"), active: true });
+  const listings = [
+    L("b01", "Don Quijote de la Mancha", "Miguel de Cervantes", "Clásicos", 1605, "nuevo", 24.90, 5, "u-desvan", "Edición anotada en dos volúmenes con introducción y notas a pie de página.", "Español", "Tapa dura"),
+    L("b02", "La Regenta", "Leopoldo Alas «Clarín»", "Clásicos", 1884, "buen-estado", 9.50, 1, "u-segunda", "Ejemplar con ligeras marcas de uso en el lomo. Páginas limpias."),
+    L("b03", "Fortunata y Jacinta", "Benito Pérez Galdós", "Novela", 1887, "como-nuevo", 14.00, 1, "u-marta", "Leído una vez. Sin subrayados."),
+    L("b04", "Campos de Castilla", "Antonio Machado", "Poesía", 1912, "nuevo", 11.95, 8, "u-tinta", "Edición de bolsillo con prólogo."),
+    L("b05", "Platero y yo", "Juan Ramón Jiménez", "Infantil y juvenil", 1914, "buen-estado", 6.00, 2, "u-jorge", "Edición ilustrada. Dedicatoria a lápiz en la primera página."),
+    L("b06", "El origen de las especies", "Charles Darwin", "Ciencia", 1859, "nuevo", 19.90, 3, "u-desvan", "Traducción íntegra con índice analítico.", "Español", "Tapa dura"),
+    L("b07", "Rimas y leyendas", "Gustavo Adolfo Bécquer", "Poesía", 1871, "aceptable", 3.50, 1, "u-segunda", "Cubierta desgastada y alguna página amarillenta. Perfectamente legible."),
+    L("b08", "Niebla", "Miguel de Unamuno", "Novela", 1914, "como-nuevo", 8.90, 1, "u-tinta", "Como recién comprado."),
+    L("b09", "Pride and Prejudice", "Jane Austen", "Clásicos", 1813, "buen-estado", 7.00, 1, "u-marta", "Edición en inglés, ideal para practicar el idioma.", "Inglés"),
+    L("b10", "La vuelta al mundo en 80 días", "Julio Verne", "Viajes", 1872, "nuevo", 12.50, 6, "u-desvan", "Edición juvenil con ilustraciones originales de época."),
+    L("b11", "Historia de la guerra del Peloponeso", "Tucídides", "Historia", -400, "buen-estado", 15.00, 1, "u-jorge", "Traducción clásica. Algunas anotaciones a lápiz que se pueden borrar."),
+    L("b12", "Luces de bohemia", "Ramón del Valle-Inclán", "Clásicos", 1924, "nuevo", 8.95, 10, "u-tinta", "Edición escolar con guía de lectura."),
+    L("b13", "El arte de cocinar en casa (1920)", "Anónimo", "Cocina", 1920, "aceptable", 18.00, 1, "u-segunda", "Recetario antiguo, pieza de coleccionista. Encuadernación frágil.", "Español", "Tapa dura"),
+    L("b14", "Moby Dick", "Herman Melville", "Novela", 1851, "como-nuevo", 13.50, 2, "u-marta", "Traducción moderna, sin marcas."),
+    L("b15", "Meditaciones", "Marco Aurelio", "Ensayo", 180, "nuevo", 9.90, 7, "u-desvan", "Edición de bolsillo con introducción."),
+    L("b16", "La isla del tesoro", "Robert L. Stevenson", "Infantil y juvenil", 1883, "buen-estado", 5.50, 1, "u-jorge", "Ejemplar de biblioteca personal, bien conservado."),
+    L("b17", "Crimen y castigo", "Fiódor Dostoievski", "Novela", 1866, "buen-estado", 10.00, 1, "u-segunda", "Tapa con pequeña doblez en una esquina."),
+    L("b18", "Sobre la brevedad de la vida", "Séneca", "Ensayo", 49, "como-nuevo", 6.90, 3, "u-tinta", "Edición bilingüe latín-español."),
+  ];
+  const reviews = [
+    { id: "r1", sellerId: "u-desvan", author: "Lucía G.", rating: 5, comment: "Llegó en dos días y muy bien embalado.", date: "2026-10-04" },
+    { id: "r2", sellerId: "u-desvan", author: "Pablo M.", rating: 4, comment: "Todo correcto.", date: "2026-09-18" },
+    { id: "r3", sellerId: "u-segunda", author: "Elena S.", rating: 5, comment: "El estado era mejor de lo descrito.", date: "2026-11-02" },
+    { id: "r4", sellerId: "u-marta", author: "Andrés T.", rating: 5, comment: "Muy amable, envío rápido.", date: "2026-10-27" },
+    { id: "r5", sellerId: "u-tinta", author: "Irene V.", rating: 4, comment: "Buen precio, tardó un poco.", date: "2026-08-30" },
+    { id: "r6", sellerId: "u-jorge", author: "Sergio L.", rating: 3, comment: "El libro bien, pero el envío se retrasó una semana.", date: "2026-11-12" },
+  ];
+  // Un pedido recibido por "Tú" como vendedor, para que el panel no aparezca vacío
+  const myListing = L("b19", "Cien recetas de cuchara", "Varios autores", "Cocina", 2010, "buen-estado", 7.50, 1, ME, "Libro de cocina tradicional, en buen estado.");
+  listings.push(myListing);
+  const orders = [{
+    id: "P-1001", date: "2026-12-01T10:30:00", buyerId: "u-jorge", buyerName: "Jorge P.",
+    shipping: { name: "Jorge P.", address: "C/ Ejemplo 1", city: "Zaragoza", zip: "50001" },
+    items: [{ listingId: "b18x", title: "El lazarillo de Tormes", author: "Anónimo", price: 4.50, qty: 1, sellerId: ME, status: "pendiente" }],
+    shippingBySeller: { [ME]: SHIPPING }, total: 4.50 + SHIPPING, rated: {},
+  }];
+  return { users, listings, reviews, orders, cart: [], favorites: [], seq: 1002 };
+}
+
+/* ============================================================
+   Estado y persistencia
+   ============================================================ */
+let db;
+function load() {
+  try { db = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { db = null; }
+  if (!db || !db.listings) db = seed();
+}
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) {} }
+
+/* ============================================================
+   Utilidades
+   ============================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const eur = n => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n);
+const fdate = d => new Date(d).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+const norm = s => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const user = id => db.users.find(u => u.id === id) || { id, name: "Usuario", city: "" };
+const listing = id => db.listings.find(l => l.id === id);
+const condLabel = id => (CONDITIONS.find(c => c.id === id) || {}).label || id;
+const yearLabel = y => y < 0 ? `${-y} a. C.` : y;
+function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
+function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2200);
+}
+function cover(l, size = "") {
+  const c1 = PALETTE[hash(l.title) % PALETTE.length];
+  const c2 = PALETTE[hash(l.author + "x") % PALETTE.length];
+  return `<a class="cover ${size}" href="#/libro/${l.id}" style="background:linear-gradient(160deg, ${c1}, ${c2})" aria-label="${esc(l.title)}">
+    <span class="ct">${esc(l.title)}</span><span class="ca">${esc(l.author)}</span></a>`;
+}
+function sellerRating(sellerId) {
+  const rs = db.reviews.filter(r => r.sellerId === sellerId);
+  if (!rs.length) return { avg: 0, n: 0 };
+  return { avg: rs.reduce((a, r) => a + r.rating, 0) / rs.length, n: rs.length };
+}
+function stars(avg) { const f = Math.round(avg); return `<span class="stars" aria-label="${avg.toFixed(1)} de 5">${"★".repeat(f)}${"☆".repeat(5 - f)}</span>`; }
+function ratingText(sellerId) { const r = sellerRating(sellerId); return r.n ? `${stars(r.avg)} <span class="small muted">${r.avg.toFixed(1)} (${r.n})</span>` : `<span class="small muted">Sin valoraciones</span>`; }
+
+/* Unidades disponibles = stock − unidades en el carrito */
+function inCart(id) { return (db.cart.find(c => c.listingId === id) || {}).qty || 0; }
+
+/* ============================================================
+   Carrito
+   ============================================================ */
+function addToCart(id, qty = 1) {
+  const l = listing(id);
+  if (!l || !l.active) return toast("Este libro ya no está disponible");
+  if (l.sellerId === ME) return toast("No puedes comprar tus propios anuncios");
+  const item = db.cart.find(c => c.listingId === id);
+  const current = item ? item.qty : 0;
+  if (current + qty > l.stock) return toast(`Solo quedan ${l.stock} unidad(es)`);
+  if (item) item.qty += qty; else db.cart.push({ listingId: id, qty });
+  save(); renderNav(); toast("Añadido al carrito");
+}
+function cartGroups() {
+  const groups = {};
+  for (const c of db.cart) {
+    const l = listing(c.listingId);
+    if (!l || !l.active) continue;
+    (groups[l.sellerId] ||= { items: [], subtotal: 0 });
+    groups[l.sellerId].items.push({ ...c, l });
+    groups[l.sellerId].subtotal += l.price * c.qty;
+  }
+  for (const g of Object.values(groups)) g.shipping = g.subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING;
+  return groups;
+}
+function cartTotals() {
+  const g = Object.values(cartGroups());
+  const subtotal = g.reduce((a, x) => a + x.subtotal, 0);
+  const shipping = g.reduce((a, x) => a + x.shipping, 0);
+  return { subtotal, shipping, total: subtotal + shipping, count: db.cart.reduce((a, c) => a + c.qty, 0) };
+}
+function toggleFav(id) {
+  const i = db.favorites.indexOf(id);
+  if (i >= 0) db.favorites.splice(i, 1); else db.favorites.push(id);
+  save(); renderNav();
+  toast(i >= 0 ? "Eliminado de favoritos" : "Guardado en favoritos");
+}
+
+/* ============================================================
+   Navegación
+   ============================================================ */
+function renderNav() {
+  const route = location.hash.split("/")[1] || "";
+  const t = cartTotals();
+  const pending = db.orders.flatMap(o => o.items).filter(i => i.sellerId === ME && i.status === "pendiente").length;
+  const links = [
+    ["", "Explorar"],
+    ["favoritos", `Favoritos${db.favorites.length ? `<span class="badge">${db.favorites.length}</span>` : ""}`],
+    ["pedidos", "Mis compras"],
+    ["vender", "Vender"],
+    ["panel", `Mi tienda${pending ? `<span class="badge" title="Envíos pendientes">${pending}</span>` : ""}`],
+    ["carrito", `Carrito${t.count ? `<span class="badge">${t.count}</span>` : ""}`],
+  ];
+  $("#nav").innerHTML = links.map(([r, txt]) => `<a href="#/${r}" class="${route === r ? "active" : ""}">${txt}</a>`).join("");
+}
+
+const state = { q: "", genres: new Set(), conds: new Set(), min: "", max: "", sort: "recent", lang: "" };
+
+function router() {
+  const [, route = "", arg] = location.hash.split("/");
+  renderNav();
+  const app = $("#app");
+  const views = { "": viewCatalog, libro: viewBook, carrito: viewCart, checkout: viewCheckout, pedidos: viewOrders,
+    vender: viewSell, editar: viewSell, panel: viewDashboard, vendedor: viewSeller, favoritos: viewFavorites };
+  (views[route] || viewNotFound)(app, arg ? decodeURIComponent(arg) : undefined);
+  window.scrollTo(0, 0);
+}
+
+/* ============================================================
+   Vistas
+   ============================================================ */
+function bookCard(l) {
+  const fav = db.favorites.includes(l.id);
+  const mine = l.sellerId === ME;
+  const left = l.stock - inCart(l.id);
+  return `<article class="card">
+    ${cover(l)}
+    <div class="body">
+      <a class="title" href="#/libro/${l.id}">${esc(l.title)}</a>
+      <span class="small muted">${esc(l.author)}</span>
+      <span><span class="tag cond-${l.condition}">${condLabel(l.condition)}</span> <span class="tag">${esc(l.genre)}</span></span>
+      <span class="small muted">${esc(user(l.sellerId).name)} · ${esc(user(l.sellerId).city)}</span>
+      <span class="price">${eur(l.price)}</span>
+      <div class="actions">
+        ${mine ? `<a class="btn sm ghost" href="#/editar/${l.id}">Editar</a>` :
+          `<button class="btn sm" data-add="${l.id}" ${left <= 0 ? "disabled" : ""}>${left <= 0 ? "En el carrito" : "Añadir"}</button>`}
+        <button class="icon-btn ${fav ? "on" : ""}" data-fav="${l.id}" aria-label="Favorito" title="Favorito">${fav ? "♥" : "♡"}</button>
+      </div>
+    </div>
+  </article>`;
+}
+function bindCardActions(root, rerender) {
+  $$("[data-add]", root).forEach(b => b.onclick = () => { addToCart(b.dataset.add); rerender(); });
+  $$("[data-fav]", root).forEach(b => b.onclick = () => { toggleFav(b.dataset.fav); rerender(); });
+}
+
+function filtered() {
+  const q = norm(state.q.trim());
+  let list = db.listings.filter(l => l.active && l.stock > 0);
+  if (q) list = list.filter(l => norm(`${l.title} ${l.author} ${l.isbn} ${l.genre}`).includes(q));
+  if (state.genres.size) list = list.filter(l => state.genres.has(l.genre));
+  if (state.conds.size) list = list.filter(l => state.conds.has(l.condition));
+  if (state.lang) list = list.filter(l => l.lang === state.lang);
+  if (state.min !== "") list = list.filter(l => l.price >= +state.min);
+  if (state.max !== "") list = list.filter(l => l.price <= +state.max);
+  const sorts = {
+    recent: (a, b) => b.createdAt.localeCompare(a.createdAt),
+    "price-asc": (a, b) => a.price - b.price,
+    "price-desc": (a, b) => b.price - a.price,
+    title: (a, b) => a.title.localeCompare(b.title, "es"),
+    rating: (a, b) => sellerRating(b.sellerId).avg - sellerRating(a.sellerId).avg,
+  };
+  return list.sort(sorts[state.sort]);
+}
+
+function viewCatalog(app) {
+  const langs = [...new Set(db.listings.map(l => l.lang))].sort();
+  app.innerHTML = `<div class="catalog">
+    <aside class="filters" aria-label="Filtros"><details id="fd" ${window.innerWidth > 820 ? "open" : ""}>
+      <summary>Filtros</summary>
+      <h3>Género</h3>
+      ${GENRES.map(g => `<label><input type="checkbox" data-genre="${g}" ${state.genres.has(g) ? "checked" : ""}> ${g}</label>`).join("")}
+      <h3>Estado</h3>
+      ${CONDITIONS.map(c => `<label><input type="checkbox" data-cond="${c.id}" ${state.conds.has(c.id) ? "checked" : ""}> ${c.label}</label>`).join("")}
+      <h3>Idioma</h3>
+      <select id="fLang" style="width:100%"><option value="">Todos</option>${langs.map(x => `<option ${state.lang === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+      <h3>Precio (€)</h3>
+      <div class="row"><input id="fMin" type="number" min="0" step="1" placeholder="Mín." value="${state.min}"> – <input id="fMax" type="number" min="0" step="1" placeholder="Máx." value="${state.max}"></div>
+      <p><button class="btn ghost sm" id="clearF">Limpiar filtros</button></p>
+    </details></aside>
+    <section>
+      <div class="toolbar">
+        <div id="count" class="muted"></div>
+        <label class="small">Ordenar por
+          <select id="sort">
+            <option value="recent">Más recientes</option><option value="price-asc">Precio: menor a mayor</option>
+            <option value="price-desc">Precio: mayor a menor</option><option value="title">Título (A-Z)</option>
+            <option value="rating">Mejor valoración del vendedor</option>
+          </select></label>
+      </div>
+      <div class="grid" id="results"></div>
+    </section>
+  </div>`;
+  $("#sort").value = state.sort;
+  const draw = () => {
+    const list = filtered();
+    $("#count").textContent = `${list.length} ${list.length === 1 ? "libro" : "libros"}${state.q ? ` para «${state.q}»` : ""}`;
+    $("#results").innerHTML = list.length ? list.map(bookCard).join("") : `<div class="empty" style="grid-column:1/-1">No hay libros que coincidan con tu búsqueda.</div>`;
+    bindCardActions($("#results"), draw);
+  };
+  $$("[data-genre]").forEach(i => i.onchange = () => { i.checked ? state.genres.add(i.dataset.genre) : state.genres.delete(i.dataset.genre); draw(); });
+  $$("[data-cond]").forEach(i => i.onchange = () => { i.checked ? state.conds.add(i.dataset.cond) : state.conds.delete(i.dataset.cond); draw(); });
+  $("#fLang").onchange = e => { state.lang = e.target.value; draw(); };
+  $("#fMin").oninput = e => { state.min = e.target.value; draw(); };
+  $("#fMax").oninput = e => { state.max = e.target.value; draw(); };
+  $("#sort").onchange = e => { state.sort = e.target.value; draw(); };
+  $("#clearF").onclick = () => { Object.assign(state, { q: "", min: "", max: "", lang: "" }); state.genres.clear(); state.conds.clear(); $("#q").value = ""; viewCatalog(app); };
+  draw();
+}
+
+function viewBook(app, id) {
+  const l = listing(id);
+  if (!l) return viewNotFound(app);
+  const s = user(l.sellerId);
+  const mine = l.sellerId === ME;
+  const left = l.stock - inCart(l.id);
+  const others = db.listings.filter(o => o.id !== l.id && o.active && o.stock > 0 && norm(o.title) === norm(l.title));
+  const related = db.listings.filter(o => o.id !== l.id && o.active && o.stock > 0 && o.genre === l.genre).slice(0, 4);
+  app.innerHTML = `
+    <p class="small"><a href="#/">← Volver al catálogo</a></p>
+    <div class="panel detail">
+      <div>${cover(l, "big")}</div>
+      <div>
+        <h1>${esc(l.title)}</h1>
+        <p class="muted">${esc(l.author)}</p>
+        <p><span class="tag cond-${l.condition}">${condLabel(l.condition)}</span> <span class="tag">${esc(l.genre)}</span> ${!l.active ? `<span class="tag st-cancelado">Retirado</span>` : ""}</p>
+        <p style="font-size:1.8rem;font-weight:700;margin:.3em 0">${eur(l.price)}</p>
+        <p class="small muted">+ envío ${eur(SHIPPING)} por vendedor · gratis a partir de ${eur(FREE_SHIPPING_FROM)} del mismo vendedor</p>
+        <dl class="spec">
+          <dt>Año</dt><dd>${yearLabel(l.year)}</dd>
+          <dt>Idioma</dt><dd>${esc(l.lang)}</dd>
+          <dt>Encuadernación</dt><dd>${esc(l.binding)}</dd>
+          ${l.isbn ? `<dt>ISBN</dt><dd>${esc(l.isbn)}</dd>` : ""}
+          <dt>Disponibles</dt><dd>${l.stock}</dd>
+        </dl>
+        <p>${esc(l.description)}</p>
+        <div class="row" style="margin:16px 0">
+          ${mine ? `<a class="btn" href="#/editar/${l.id}">Editar anuncio</a>` : `
+            <input type="number" class="qty" id="qty" min="1" max="${Math.max(left, 1)}" value="1" aria-label="Cantidad" ${left <= 0 || !l.active ? "disabled" : ""}>
+            <button class="btn" id="add" ${left <= 0 || !l.active ? "disabled" : ""}>${left <= 0 ? "Todas las unidades están en tu carrito" : "Añadir al carrito"}</button>`}
+          <button class="icon-btn ${db.favorites.includes(l.id) ? "on" : ""}" id="fav">${db.favorites.includes(l.id) ? "♥ Guardado" : "♡ Guardar"}</button>
+        </div>
+        <div class="panel" style="margin:0;background:#fcfaf6">
+          <div class="seller-line"><strong>Vendido por <a href="#/vendedor/${s.id}">${esc(s.name)}</a></strong>
+            <span class="tag">${esc(s.type || "particular")}</span> <span class="small muted">${esc(s.city)}</span></div>
+          <div>${ratingText(s.id)}</div>
+        </div>
+      </div>
+    </div>
+    ${others.length ? `<div class="panel"><h2>Otras ofertas de este libro</h2><div class="table-wrap"><table>
+      <tr><th>Vendedor</th><th>Estado</th><th class="num">Precio</th><th></th></tr>
+      ${others.map(o => `<tr><td><a href="#/vendedor/${o.sellerId}">${esc(user(o.sellerId).name)}</a></td><td>${condLabel(o.condition)}</td><td class="num">${eur(o.price)}</td><td class="num"><a href="#/libro/${o.id}">Ver</a></td></tr>`).join("")}
+    </table></div></div>` : ""}
+    ${related.length ? `<h2>También en ${esc(l.genre)}</h2><div class="grid" id="related">${related.map(bookCard).join("")}</div>` : ""}`;
+  if (!mine && $("#add")) $("#add").onclick = () => {
+    const q = Math.max(1, Math.floor(+$("#qty").value || 1));
+    addToCart(l.id, q); viewBook(app, id);
+  };
+  $("#fav").onclick = () => { toggleFav(l.id); viewBook(app, id); };
+  if ($("#related")) bindCardActions($("#related"), () => viewBook(app, id));
+}
+
+function viewCart(app) {
+  const groups = cartGroups();
+  const t = cartTotals();
+  if (!t.count) {
+    app.innerHTML = `<div class="panel empty"><h2>Tu carrito está vacío</h2><p><a class="btn" href="#/">Explorar libros</a></p></div>`;
+    return;
+  }
+  app.innerHTML = `<h1>Carrito</h1>
+    <p class="notice">Tu pedido se divide por vendedor: cada uno envía sus libros por separado. Envío gratis a partir de ${eur(FREE_SHIPPING_FROM)} por vendedor.</p>
+    ${Object.entries(groups).map(([sid, g]) => `
+      <div class="panel">
+        <h3>Vendedor: <a href="#/vendedor/${sid}">${esc(user(sid).name)}</a></h3>
+        <div class="table-wrap"><table class="cart">
+          <colgroup><col style="width:68px"><col><col style="width:90px"><col style="width:100px"><col style="width:100px"></colgroup>
+          ${g.items.map(i => `<tr>
+            <td style="width:60px">${cover(i.l, "mini")}</td>
+            <td><a href="#/libro/${i.l.id}">${esc(i.l.title)}</a><div class="small muted">${esc(i.l.author)} · ${condLabel(i.l.condition)}</div></td>
+            <td><input class="qty" type="number" min="1" max="${i.l.stock}" value="${i.qty}" data-qty="${i.l.id}" aria-label="Cantidad"></td>
+            <td class="num">${eur(i.l.price * i.qty)}</td>
+            <td class="num"><button class="btn ghost sm" data-rm="${i.l.id}">Quitar</button></td>
+          </tr>`).join("")}
+          <tr><td></td><td class="muted">Envío ${g.shipping === 0 ? "(gratis)" : `<span class="small">— añade ${eur(FREE_SHIPPING_FROM - g.subtotal)} más de este vendedor para envío gratis</span>`}</td><td></td><td class="num">${eur(g.shipping)}</td><td></td></tr>
+        </table></div>
+      </div>`).join("")}
+    <div class="panel" style="max-width:380px;margin-left:auto">
+      <dl class="spec"><dt>Libros (${t.count})</dt><dd class="num">${eur(t.subtotal)}</dd><dt>Envíos</dt><dd class="num">${eur(t.shipping)}</dd>
+      <dt><strong>Total</strong></dt><dd class="num"><strong>${eur(t.total)}</strong></dd></dl>
+      <a class="btn" href="#/checkout" style="width:100%;text-align:center">Tramitar pedido</a>
+    </div>`;
+  $$("[data-qty]").forEach(inp => inp.onchange = () => {
+    const l = listing(inp.dataset.qty);
+    const q = Math.min(l.stock, Math.max(1, Math.floor(+inp.value || 1)));
+    db.cart.find(c => c.listingId === l.id).qty = q; save(); viewCart(app); renderNav();
+  });
+  $$("[data-rm]").forEach(b => b.onclick = () => { db.cart = db.cart.filter(c => c.listingId !== b.dataset.rm); save(); viewCart(app); renderNav(); });
+}
+
+function viewCheckout(app) {
+  const t = cartTotals();
+  if (!t.count) { location.hash = "#/carrito"; return; }
+  const last = db.lastShipping || {};
+  app.innerHTML = `<h1>Tramitar pedido</h1>
+    <div class="side">
+      <form class="panel stack" id="co" novalidate>
+        <h2>Datos de envío</h2>
+        <label>Nombre y apellidos<input name="name" required autocomplete="name" value="${esc(last.name || "")}"></label>
+        <label>Dirección<input name="address" required autocomplete="street-address" value="${esc(last.address || "")}"></label>
+        <div class="two">
+          <label>Ciudad<input name="city" required autocomplete="address-level2" value="${esc(last.city || "")}"></label>
+          <label>Código postal<input name="zip" required pattern="\\d{5}" inputmode="numeric" autocomplete="postal-code" value="${esc(last.zip || "")}"></label>
+        </div>
+        <label>Correo electrónico (para el seguimiento)<input name="email" type="email" required autocomplete="email" value="${esc(last.email || "")}"></label>
+        <h2>Pago</h2>
+        <p class="notice">Esta es una demo: no se realiza ningún cobro ni se piden datos bancarios. El pedido se registra como pagado para simular el flujo completo.</p>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="terms" required> Acepto las condiciones de compra y la política de privacidad.</label>
+        <div class="err" id="coErr"></div>
+        <button class="btn" type="submit">Confirmar pedido · ${eur(t.total)}</button>
+      </form>
+      <div class="panel" style="align-self:start">
+        <h3>Resumen</h3>
+        ${db.cart.map(c => { const l = listing(c.listingId); return l ? `<div class="row small" style="justify-content:space-between;margin:4px 0"><span>${c.qty}× ${esc(l.title)}</span><span>${eur(l.price * c.qty)}</span></div>` : ""; }).join("")}
+        <hr style="border:0;border-top:1px solid var(--line)">
+        <dl class="spec"><dt>Libros</dt><dd class="num">${eur(t.subtotal)}</dd><dt>Envíos</dt><dd class="num">${eur(t.shipping)}</dd><dt><strong>Total</strong></dt><dd class="num"><strong>${eur(t.total)}</strong></dd></dl>
+      </div>
+    </div>`;
+  $("#co").onsubmit = e => {
+    e.preventDefault();
+    const f = e.target;
+    const data = Object.fromEntries(new FormData(f));
+    const errs = [];
+    if (!data.name?.trim()) errs.push("Indica tu nombre.");
+    if (!data.address?.trim()) errs.push("Indica la dirección.");
+    if (!data.city?.trim()) errs.push("Indica la ciudad.");
+    if (!/^\d{5}$/.test(data.zip || "")) errs.push("El código postal debe tener 5 dígitos.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.email || "")) errs.push("Revisa el correo electrónico.");
+    if (!data.terms) errs.push("Debes aceptar las condiciones.");
+    if (errs.length) { $("#coErr").innerHTML = errs.join("<br>"); return; }
+    placeOrder(data);
+  };
+}
+
+function placeOrder(shipping) {
+  const groups = cartGroups();
+  // Validación final de stock
+  for (const g of Object.values(groups)) for (const i of g.items) {
+    if (i.qty > i.l.stock) { toast(`Stock insuficiente para «${i.l.title}»`); location.hash = "#/carrito"; return; }
+  }
+  const items = [], shippingBySeller = {};
+  let total = 0;
+  for (const [sid, g] of Object.entries(groups)) {
+    shippingBySeller[sid] = g.shipping; total += g.subtotal + g.shipping;
+    for (const i of g.items) {
+      items.push({ listingId: i.l.id, title: i.l.title, author: i.l.author, price: i.l.price, qty: i.qty, sellerId: sid, status: "pendiente" });
+      i.l.stock -= i.qty;
+    }
+  }
+  const order = { id: "P-" + db.seq++, date: new Date().toISOString(), buyerId: ME, buyerName: shipping.name, shipping, items, shippingBySeller, total, rated: {} };
+  db.orders.unshift(order);
+  db.lastShipping = { name: shipping.name, address: shipping.address, city: shipping.city, zip: shipping.zip, email: shipping.email };
+  db.cart = [];
+  // Simulación: los vendedores de ejemplo envían sus pedidos automáticamente al cabo de unos segundos
+  save();
+  toast(`Pedido ${order.id} confirmado`);
+  location.hash = `#/pedidos`;
+  setTimeout(() => {
+    let changed = false;
+    for (const it of order.items) if (it.sellerId !== ME && it.status === "pendiente") { it.status = "enviado"; changed = true; }
+    if (changed) { save(); if (location.hash.startsWith("#/pedidos")) router(); toast(`Los vendedores han enviado tu pedido ${order.id}`); }
+  }, 6000);
+}
+
+function viewOrders(app) {
+  const mine = db.orders.filter(o => o.buyerId === ME);
+  if (!mine.length) { app.innerHTML = `<div class="panel empty"><h2>Aún no has comprado nada</h2><p><a class="btn" href="#/">Explorar libros</a></p></div>`; return; }
+  app.innerHTML = `<h1>Mis compras</h1>` + mine.map(o => {
+    const sellers = [...new Set(o.items.map(i => i.sellerId))];
+    return `<div class="panel">
+      <div class="toolbar"><h3 style="margin:0">Pedido ${esc(o.id)}</h3><span class="muted small">${fdate(o.date)} · Total ${eur(o.total)}</span></div>
+      ${sellers.map(sid => {
+        const its = o.items.filter(i => i.sellerId === sid);
+        const st = its[0].status;
+        const rated = o.rated?.[sid];
+        return `<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px">
+          <div class="seller-line"><strong><a href="#/vendedor/${sid}">${esc(user(sid).name)}</a></strong> <span class="tag st-${st}">${STATUS_LABEL[st]}</span>
+            <span class="small muted">Envío ${eur(o.shippingBySeller?.[sid] ?? 0)}</span></div>
+          <ul class="small">${its.map(i => `<li>${i.qty}× ${esc(i.title)} — ${eur(i.price * i.qty)}</li>`).join("")}</ul>
+          <div class="row">
+            ${st === "pendiente" ? `<button class="btn ghost sm" data-cancel="${o.id}|${sid}">Cancelar</button>` : ""}
+            ${st === "enviado" ? `<button class="btn sm" data-recv="${o.id}|${sid}">He recibido el pedido</button>` : ""}
+            ${st === "entregado" && !rated ? `<button class="btn ghost sm" data-rate="${o.id}|${sid}">Valorar al vendedor</button>` : ""}
+            ${rated ? `<span class="small muted">Tu valoración: ${stars(rated)}</span>` : ""}
+          </div>
+          <div data-rateform="${o.id}|${sid}"></div>
+        </div>`;
+      }).join("")}
+    </div>`;
+  }).join("");
+  const parse = v => { const [oid, sid] = v.split("|"); return [db.orders.find(o => o.id === oid), sid]; };
+  $$("[data-recv]").forEach(b => b.onclick = () => {
+    const [o, sid] = parse(b.dataset.recv); o.items.filter(i => i.sellerId === sid).forEach(i => i.status = "entregado"); save(); viewOrders(app);
+  });
+  $$("[data-cancel]").forEach(b => b.onclick = () => {
+    if (!confirm("¿Cancelar los libros de este vendedor?")) return;
+    const [o, sid] = parse(b.dataset.cancel);
+    o.items.filter(i => i.sellerId === sid).forEach(i => { i.status = "cancelado"; const l = listing(i.listingId); if (l) l.stock += i.qty; });
+    save(); viewOrders(app); toast("Cancelado. Se ha liberado el stock.");
+  });
+  $$("[data-rate]").forEach(b => b.onclick = () => {
+    const box = $(`[data-rateform="${b.dataset.rate}"]`);
+    let val = 5;
+    box.innerHTML = `<form class="stack" style="margin-top:10px;max-width:460px">
+      <div class="rating-input" role="radiogroup" aria-label="Puntuación">${[1,2,3,4,5].map(n => `<span data-n="${n}">★</span>`).join("")}</div>
+      <label>Comentario<textarea rows="2" maxlength="300" placeholder="¿Qué tal la experiencia?"></textarea></label>
+      <button class="btn sm" type="submit">Enviar valoración</button></form>`;
+    const paint = () => $$("[data-n]", box).forEach(s => s.textContent = +s.dataset.n <= val ? "★" : "☆");
+    $$("[data-n]", box).forEach(s => s.onclick = () => { val = +s.dataset.n; paint(); });
+    paint();
+    $("form", box).onsubmit = e => {
+      e.preventDefault();
+      const [o, sid] = parse(b.dataset.rate);
+      db.reviews.unshift({ id: uid("r"), sellerId: sid, author: o.shipping?.name || "Comprador", rating: val, comment: $("textarea", box).value.trim(), date: new Date().toISOString().slice(0, 10) });
+      (o.rated ||= {})[sid] = val; save(); viewOrders(app); toast("¡Gracias por tu valoración!");
+    };
+  });
+}
+
+function viewSell(app, id) {
+  const editing = id ? listing(id) : null;
+  if (id && (!editing || editing.sellerId !== ME)) return viewNotFound(app);
+  const l = editing || { title: "", author: "", genre: "Novela", year: "", condition: "buen-estado", price: "", stock: 1, description: "", lang: "Español", binding: "Tapa blanda", isbn: "" };
+  app.innerHTML = `<h1>${editing ? "Editar anuncio" : "Vende un libro"}</h1>
+    <div class="side">
+      <form class="panel stack" id="sell" novalidate>
+        <label>Título<input name="title" required maxlength="120" value="${esc(l.title)}"></label>
+        <label>Autor/a<input name="author" required maxlength="80" value="${esc(l.author)}"></label>
+        <div class="two">
+          <label>Género<select name="genre">${GENRES.map(g => `<option ${g === l.genre ? "selected" : ""}>${g}</option>`).join("")}</select></label>
+          <label>Estado<select name="condition">${CONDITIONS.map(c => `<option value="${c.id}" ${c.id === l.condition ? "selected" : ""}>${c.label}</option>`).join("")}</select></label>
+        </div>
+        <div class="two">
+          <label>Precio (€)<input name="price" type="number" min="0.5" step="0.05" required value="${l.price}"></label>
+          <label>Unidades<input name="stock" type="number" min="0" step="1" required value="${l.stock}"></label>
+        </div>
+        <div class="two">
+          <label>Año de publicación<input name="year" type="number" step="1" value="${l.year}"></label>
+          <label>ISBN (opcional)<input name="isbn" maxlength="17" value="${esc(l.isbn)}" placeholder="978-…"></label>
+        </div>
+        <div class="two">
+          <label>Idioma<input name="lang" maxlength="30" value="${esc(l.lang)}"></label>
+          <label>Encuadernación<select name="binding">${["Tapa blanda", "Tapa dura", "Bolsillo", "Rústica"].map(b => `<option ${b === l.binding ? "selected" : ""}>${b}</option>`).join("")}</select></label>
+        </div>
+        <label>Descripción del ejemplar<textarea name="description" rows="4" maxlength="600" placeholder="Estado, subrayados, dedicatorias, edición…">${esc(l.description)}</textarea></label>
+        <div class="err" id="sellErr"></div>
+        <div class="row">
+          <button class="btn" type="submit">${editing ? "Guardar cambios" : "Publicar anuncio"}</button>
+          ${editing ? `<button class="btn ghost" type="button" id="toggle">${l.active ? "Retirar anuncio" : "Volver a publicar"}</button>` : ""}
+        </div>
+      </form>
+      <div>
+        <div class="panel" id="preview"></div>
+        <div class="panel small"><strong>Lo que cobras</strong><div id="earn" class="muted"></div>
+          <p class="muted">La plataforma retiene una comisión del ${COMMISSION * 100} % del precio del libro. El envío lo paga el comprador.</p></div>
+      </div>
+    </div>`;
+  const f = $("#sell");
+  const preview = () => {
+    const d = Object.fromEntries(new FormData(f));
+    const fake = { id: editing?.id || "nuevo", title: d.title || "Título", author: d.author || "Autor/a" };
+    $("#preview").innerHTML = cover(fake, "") + `<p class="small muted" style="margin:.6em 0 0">Vista previa de la portada</p>`;
+    const p = +d.price || 0;
+    $("#earn").innerHTML = `${eur(p)} − ${eur(p * COMMISSION)} = <strong>${eur(p * (1 - COMMISSION))}</strong> por unidad`;
+  };
+  f.oninput = preview; preview();
+  if ($("#toggle")) $("#toggle").onclick = () => { editing.active = !editing.active; save(); toast(editing.active ? "Anuncio publicado" : "Anuncio retirado"); location.hash = "#/panel"; };
+  f.onsubmit = e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    const errs = [];
+    if (!d.title.trim()) errs.push("El título es obligatorio.");
+    if (!d.author.trim()) errs.push("El autor es obligatorio.");
+    const price = Math.round(+d.price * 100) / 100;
+    if (!(price >= 0.5)) errs.push("El precio mínimo es 0,50 €.");
+    const stock = Math.floor(+d.stock);
+    if (!(stock >= 0)) errs.push("Las unidades no pueden ser negativas.");
+    if (d.isbn && !/^[\d-]{10,17}X?$/i.test(d.isbn.trim())) errs.push("El ISBN no tiene un formato válido.");
+    if (errs.length) { $("#sellErr").innerHTML = errs.join("<br>"); return; }
+    const fields = { title: d.title.trim(), author: d.author.trim(), genre: d.genre, condition: d.condition, price, stock,
+      year: d.year ? +d.year : "", isbn: d.isbn.trim(), lang: d.lang.trim() || "Español", binding: d.binding, description: d.description.trim() };
+    if (editing) { Object.assign(editing, fields); toast("Anuncio actualizado"); location.hash = `#/libro/${editing.id}`; }
+    else {
+      const nl = { id: uid("b"), sellerId: ME, createdAt: new Date().toISOString().slice(0, 10), active: true, ...fields };
+      db.listings.unshift(nl); toast("¡Anuncio publicado!"); location.hash = `#/libro/${nl.id}`;
+    }
+    save();
+  };
+}
+
+function viewDashboard(app, tab = "ventas") {
+  const myListings = db.listings.filter(l => l.sellerId === ME);
+  const sales = db.orders.flatMap(o => o.items.filter(i => i.sellerId === ME).map(i => ({ ...i, order: o })));
+  const valid = sales.filter(s => s.status !== "cancelado");
+  const gross = valid.reduce((a, s) => a + s.price * s.qty, 0);
+  const pending = sales.filter(s => s.status === "pendiente");
+  const r = sellerRating(ME);
+  app.innerHTML = `<h1>Mi tienda</h1>
+    <div class="stats">
+      <div class="stat"><div class="v">${myListings.filter(l => l.active && l.stock > 0).length}</div><div class="l">Anuncios activos</div></div>
+      <div class="stat"><div class="v">${valid.reduce((a, s) => a + s.qty, 0)}</div><div class="l">Libros vendidos</div></div>
+      <div class="stat"><div class="v">${eur(gross * (1 - COMMISSION))}</div><div class="l">Ingresos netos (tras ${COMMISSION * 100} % de comisión)</div></div>
+      <div class="stat"><div class="v">${pending.length}</div><div class="l">Envíos pendientes</div></div>
+      <div class="stat"><div class="v">${r.n ? r.avg.toFixed(1) + " ★" : "—"}</div><div class="l">Valoración (${r.n})</div></div>
+    </div>
+    <div class="tabs"><a href="#/panel/ventas" class="${tab === "ventas" ? "active" : ""}">Ventas</a><a href="#/panel/anuncios" class="${tab === "anuncios" ? "active" : ""}">Mis anuncios</a></div>
+    <div class="panel" id="tab"></div>`;
+  const box = $("#tab");
+  if (tab === "anuncios") {
+    box.innerHTML = myListings.length ? `<div class="toolbar"><span class="muted">${myListings.length} anuncios</span><a class="btn sm" href="#/vender">+ Nuevo anuncio</a></div>
+      <div class="table-wrap"><table><tr><th></th><th>Libro</th><th>Estado</th><th class="num">Precio</th><th class="num">Uds.</th><th>Visibilidad</th><th></th></tr>
+      ${myListings.map(l => `<tr><td style="width:60px">${cover(l, "mini")}</td><td><a href="#/libro/${l.id}">${esc(l.title)}</a><div class="small muted">${esc(l.author)}</div></td>
+        <td>${condLabel(l.condition)}</td><td class="num">${eur(l.price)}</td><td class="num">${l.stock}</td>
+        <td>${!l.active ? `<span class="tag st-cancelado">Retirado</span>` : l.stock > 0 ? `<span class="tag st-entregado">Publicado</span>` : `<span class="tag st-pendiente">Agotado</span>`}</td>
+        <td class="num"><a class="btn ghost sm" href="#/editar/${l.id}">Editar</a> <button class="btn ghost sm" data-del="${l.id}">Eliminar</button></td></tr>`).join("")}
+      </table></div>` : `<div class="empty">Todavía no tienes anuncios. <a href="#/vender">Publica el primero</a>.</div>`;
+    $$("[data-del]", box).forEach(b => b.onclick = () => {
+      if (!confirm("¿Eliminar este anuncio definitivamente?")) return;
+      db.listings = db.listings.filter(l => l.id !== b.dataset.del);
+      db.cart = db.cart.filter(c => c.listingId !== b.dataset.del);
+      db.favorites = db.favorites.filter(f => f !== b.dataset.del);
+      save(); viewDashboard(app, "anuncios"); toast("Anuncio eliminado");
+    });
+  } else {
+    box.innerHTML = sales.length ? `<div class="table-wrap"><table><tr><th>Pedido</th><th>Fecha</th><th>Libro</th><th>Comprador</th><th class="num">Importe</th><th class="num">Neto</th><th>Estado</th><th></th></tr>
+      ${sales.map(s => `<tr><td>${esc(s.order.id)}</td><td class="small">${fdate(s.order.date)}</td><td>${s.qty}× ${esc(s.title)}</td>
+        <td class="small">${esc(s.order.shipping?.name || s.order.buyerName)}<br><span class="muted">${esc(s.order.shipping?.city || "")} ${esc(s.order.shipping?.zip || "")}</span></td>
+        <td class="num">${eur(s.price * s.qty)}</td><td class="num">${eur(s.price * s.qty * (1 - COMMISSION))}</td>
+        <td><span class="tag st-${s.status}">${STATUS_LABEL[s.status]}</span></td>
+        <td class="num">${s.status === "pendiente" ? `<button class="btn sm" data-ship="${s.order.id}|${s.listingId}">Marcar enviado</button>` : ""}</td></tr>`).join("")}
+      </table></div>` : `<div class="empty">Aún no has vendido nada.</div>`;
+    $$("[data-ship]", box).forEach(b => b.onclick = () => {
+      const [oid, lid] = b.dataset.ship.split("|");
+      const o = db.orders.find(x => x.id === oid);
+      o.items.filter(i => i.sellerId === ME && i.listingId === lid).forEach(i => i.status = "enviado");
+      // Simulación: los compradores de ejemplo confirman la entrega
+      if (o.buyerId !== ME) o.items.filter(i => i.sellerId === ME && i.listingId === lid).forEach(i => setTimeout(() => { i.status = "entregado"; save(); if (location.hash.startsWith("#/panel")) router(); }, 5000));
+      save(); renderNav(); viewDashboard(app, "ventas"); toast("Marcado como enviado");
+    });
+  }
+}
+
+function viewSeller(app, id) {
+  const s = db.users.find(u => u.id === id);
+  if (!s) return viewNotFound(app);
+  const items = db.listings.filter(l => l.sellerId === id && l.active && l.stock > 0);
+  const rs = db.reviews.filter(r => r.sellerId === id);
+  const sold = db.orders.flatMap(o => o.items).filter(i => i.sellerId === id && i.status !== "cancelado").reduce((a, i) => a + i.qty, 0);
+  app.innerHTML = `<div class="panel">
+      <h1>${esc(s.name)}</h1>
+      <div class="seller-line"><span class="tag">${esc(s.type || "particular")}</span><span class="muted">${esc(s.city)} · En Hojas Sueltas desde ${fdate(s.joined)}</span></div>
+      <p>${ratingText(id)} · <span class="muted small">${items.length} libros a la venta · ${sold} vendidos en la plataforma</span></p>
+    </div>
+    <h2>Libros a la venta</h2>
+    ${items.length ? `<div class="grid" id="sg">${items.map(bookCard).join("")}</div>` : `<p class="muted">No tiene libros a la venta ahora mismo.</p>`}
+    <h2 style="margin-top:28px">Valoraciones</h2>
+    <div class="panel">${rs.length ? rs.map(r => `<div style="padding:8px 0;border-bottom:1px solid var(--line)">${stars(r.rating)} <strong>${esc(r.author)}</strong> <span class="small muted">${fdate(r.date)}</span>${r.comment ? `<div>${esc(r.comment)}</div>` : ""}</div>`).join("") : `<span class="muted">Sin valoraciones todavía.</span>`}</div>`;
+  if ($("#sg")) bindCardActions($("#sg"), () => viewSeller(app, id));
+}
+
+function viewFavorites(app) {
+  const favs = db.favorites.map(listing).filter(Boolean);
+  app.innerHTML = `<h1>Favoritos</h1>` + (favs.length ? `<div class="grid" id="fg">${favs.map(bookCard).join("")}</div>` :
+    `<div class="panel empty">Pulsa ♡ en cualquier libro para guardarlo aquí.</div>`);
+  if ($("#fg")) bindCardActions($("#fg"), () => viewFavorites(app));
+}
+
+function viewNotFound(app) {
+  app.innerHTML = `<div class="panel empty"><h2>Página no encontrada</h2><p><a class="btn" href="#/">Ir al catálogo</a></p></div>`;
+}
+
+/* ============================================================
+   Arranque
+   ============================================================ */
+load();
+$("#searchForm").onsubmit = e => { e.preventDefault(); state.q = $("#q").value; if (location.hash !== "#/" && location.hash !== "") location.hash = "#/"; else router(); };
+$("#q").oninput = e => { state.q = e.target.value; if ((location.hash.split("/")[1] || "") === "") viewCatalog($("#app")); };
+$("#resetDemo").onclick = e => { e.preventDefault(); if (confirm("¿Borrar tus datos y restaurar los de ejemplo?")) { db = seed(); save(); location.hash = "#/"; router(); toast("Datos restablecidos"); } };
+window.addEventListener("hashchange", router);
+router();
+</script>
+</body>
+</html>
