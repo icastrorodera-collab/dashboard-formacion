@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Hojas Sueltas · Marketplace de libros</title>
+<meta name="claude:search" content="Marketplace de libros nuevos y de segunda mano donde se compran y venden ejemplares entre particulares y librerías. Incluye catálogo con búsqueda y filtros, carrito multivendedor, pedidos con seguimiento, panel de vendedor y valoraciones. Tienda online de libros tipo mercadillo, con portadas de color y estética de papel.">
 <style>
   :root {
     --ink: #1f1b16;
@@ -130,6 +131,9 @@
 
   #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(120px); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 8px; transition: transform .25s; z-index: 50; }
   #toast.show { transform: translateX(-50%) translateY(0); }
+  .dlg { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: grid; place-items: center; z-index: 60; padding: 16px; }
+  .dlg[hidden] { display: none; }
+  .dlg-box { background: #fff; border-radius: var(--radius); padding: 20px; max-width: 380px; width: 100%; box-shadow: var(--shadow); }
   footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 20px; border-top: 1px solid var(--line); }
   .qty { width: 64px; padding: 5px; border: 1px solid var(--line); border-radius: 6px; }
   .rating-input { display: flex; gap: 2px; font-size: 1.5rem; cursor: pointer; color: #c98a00; }
@@ -149,6 +153,9 @@
 <main id="app"></main>
 <footer>Hojas Sueltas · Marketplace de libros nuevos y de segunda mano · Demo: los datos se guardan solo en este navegador. <a href="#" id="resetDemo">Restablecer datos de ejemplo</a></footer>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="dlg" class="dlg" hidden><div class="dlg-box" role="alertdialog" aria-modal="true" aria-labelledby="dlgMsg">
+  <p id="dlgMsg"></p><div class="row" style="justify-content:flex-end"><button class="btn ghost" id="dlgNo">Volver</button><button class="btn" id="dlgYes">Confirmar</button></div>
+</div></div>
 
 <script>
 "use strict";
@@ -252,6 +259,14 @@ const yearLabel = y => y < 0 ? `${-y} a. C.` : y;
 function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
+function ask(msg) {
+  return new Promise(res => {
+    const d = $("#dlg"); $("#dlgMsg").textContent = msg; d.hidden = false; $("#dlgYes").focus();
+    const done = v => { d.hidden = true; res(v); };
+    $("#dlgYes").onclick = () => done(true); $("#dlgNo").onclick = () => done(false);
+    d.onclick = e => { if (e.target === d) done(false); };
+  });
+}
 function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2200);
@@ -626,8 +641,8 @@ function viewOrders(app) {
   $$("[data-recv]").forEach(b => b.onclick = () => {
     const [o, sid] = parse(b.dataset.recv); o.items.filter(i => i.sellerId === sid).forEach(i => i.status = "entregado"); save(); viewOrders(app);
   });
-  $$("[data-cancel]").forEach(b => b.onclick = () => {
-    if (!confirm("¿Cancelar los libros de este vendedor?")) return;
+  $$("[data-cancel]").forEach(b => b.onclick = async () => {
+    if (!await ask("¿Cancelar los libros de este vendedor?")) return;
     const [o, sid] = parse(b.dataset.cancel);
     o.items.filter(i => i.sellerId === sid).forEach(i => { i.status = "cancelado"; const l = listing(i.listingId); if (l) l.stock += i.qty; });
     save(); viewOrders(app); toast("Cancelado. Se ha liberado el stock.");
@@ -748,8 +763,8 @@ function viewDashboard(app, tab = "ventas") {
         <td>${!l.active ? `<span class="tag st-cancelado">Retirado</span>` : l.stock > 0 ? `<span class="tag st-entregado">Publicado</span>` : `<span class="tag st-pendiente">Agotado</span>`}</td>
         <td class="num"><a class="btn ghost sm" href="#/editar/${l.id}">Editar</a> <button class="btn ghost sm" data-del="${l.id}">Eliminar</button></td></tr>`).join("")}
       </table></div>` : `<div class="empty">Todavía no tienes anuncios. <a href="#/vender">Publica el primero</a>.</div>`;
-    $$("[data-del]", box).forEach(b => b.onclick = () => {
-      if (!confirm("¿Eliminar este anuncio definitivamente?")) return;
+    $$("[data-del]", box).forEach(b => b.onclick = async () => {
+      if (!await ask("¿Eliminar este anuncio definitivamente?")) return;
       db.listings = db.listings.filter(l => l.id !== b.dataset.del);
       db.cart = db.cart.filter(c => c.listingId !== b.dataset.del);
       db.favorites = db.favorites.filter(f => f !== b.dataset.del);
@@ -809,8 +824,9 @@ function viewNotFound(app) {
 load();
 $("#searchForm").onsubmit = e => { e.preventDefault(); state.q = $("#q").value; if (location.hash !== "#/" && location.hash !== "") location.hash = "#/"; else router(); };
 $("#q").oninput = e => { state.q = e.target.value; if ((location.hash.split("/")[1] || "") === "") viewCatalog($("#app")); };
-$("#resetDemo").onclick = e => { e.preventDefault(); if (confirm("¿Borrar tus datos y restaurar los de ejemplo?")) { db = seed(); save(); location.hash = "#/"; router(); toast("Datos restablecidos"); } };
+$("#resetDemo").onclick = async e => { e.preventDefault(); if (await ask("¿Borrar tus datos y restaurar los de ejemplo?")) { db = seed(); save(); location.hash = "#/"; router(); toast("Datos restablecidos"); } };
 window.addEventListener("hashchange", router);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#dlg").hidden) $("#dlgNo").click(); });
 router();
 </script>
 </body>
