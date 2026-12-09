@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de aprendizaje</title>
+<meta name="claude:search" content="Prototipo de analítica del aprendizaje para un curso de RCP y DEA: mapa de calor de dominio por alumno y concepto, embudo de abandono por módulo, trayectoria individual de cada alumno y recomendaciones de personalización. Incluye un modo alumno que registra en directo tiempos, dudas, pistas y confianza, como un Hotjar o Mixpanel aplicado a la formación.">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clínico y sereno, como un panel de monitorización; datos primero, sin alarmismo.
+   IDEA: la gráfica de constantes de una planta de hospital, aplicada al pulso del aprendizaje.
+   PICTURE: el mapa de calor alumno × concepto, grande, donde el rojo marca dónde duele.
+   COLOUR and TYPE: blanco, tinta casi negra y rojo de socorro como único acento; Source Sans 3.
+   LAYOUT: pestañas por vista; hallazgo como título, cifras en una fila, mapa a todo el ancho. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121012);--panel:light-dark(#f6f3f2,#1c191b);--ink:light-dark(#171214,#f2ecec);--muted:light-dark(#6c6264,#a99fa1);--line:light-dark(#e4dcdc,#332d30);--red:light-dark(#c8102e,#ff4d63);--redsoft:light-dark(#fbe7ea,#3a1820);--ok:light-dark(#2f6f5e,#6cc4a8);--rgb:200,16,46}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--rgb:255,77,99}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--rgb:255,77,99}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Source Sans 3',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,4vw,44px);font-weight:700}h2{font-size:24px;font-weight:700}h3{font-size:17px;font-weight:700}
+p{margin:.4em 0}small,.mut{color:var(--muted)}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.top{background:#b00d28;color:#fff;padding:14px max(5vw,16px)}
+header.top .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;font-size:18px}
+.brand svg{flex:none}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+nav.tabs a{color:#fff;text-decoration:none;padding:10px 14px;border-radius:6px;font-weight:600;min-height:44px;display:flex;align-items:center}
+nav.tabs a[aria-current=page]{background:#fff;color:#8e0b20}
+nav.tabs a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+.view{display:none}.view.on{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin:22px 0}
+.kpi{padding:14px 16px 14px 0}.kpi b{display:block;font-size:clamp(26px,3vw,36px);line-height:1.1;white-space:nowrap}.kpi span{color:var(--muted);font-size:14px}
+.kpi.alert b{color:var(--red)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.sec{margin-top:30px}.sec>h2{margin-bottom:4px}.sec>p.mut{margin-top:0;font-size:15px}
+/* mapa de calor */
+.heat{display:grid;gap:2px;margin-top:12px;overflow-x:auto;padding-bottom:6px}
+.heat .hd{font-size:13px;overflow:hidden;color:var(--muted);writing-mode:vertical-rl;transform:rotate(180deg);height:118px;padding:4px 0;line-height:1.1;cursor:default}
+.heat .nm{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px;align-self:center;cursor:pointer;background:none;border:0;color:var(--ink);text-align:left;font:inherit;font-size:14px;min-height:26px}
+.heat .nm:hover{color:var(--red)}
+.heat .nm.risk::after{content:" ●";color:var(--red)}
+.heat .c{height:26px;border-radius:3px;cursor:pointer;border:0;padding:0}
+.heat .c.na{background:repeating-linear-gradient(45deg,transparent 0 4px,var(--line) 4px 6px)}
+.heat .c:hover{outline:2px solid var(--ink)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted);margin-top:8px}
+.ramp{width:140px;height:10px;border-radius:2px;background:linear-gradient(90deg,rgba(var(--rgb),.06),rgba(var(--rgb),.95))}
+.sw{display:inline-block;width:14px;height:10px;vertical-align:middle;margin-right:4px}
+/* barras */
+.rows{display:grid;gap:8px;margin-top:12px}
+.row{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 56px;gap:10px;align-items:center;font-size:15px}
+.row .bar{height:18px;background:var(--panel);border-radius:3px;overflow:hidden;position:relative}
+.row .bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:3px}
+.row .bar i.hot{background:var(--red)}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.drop{font-size:13px;color:var(--red);font-weight:600}
+@media(max-width:520px){.row{grid-template-columns:minmax(0,1fr) 52px}.row .bar{grid-column:1/-1;grid-row:2}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--panel);margin:2px 4px 2px 0;white-space:nowrap}
+.tag.red{background:var(--redsoft);color:var(--red);font-weight:600}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.panel{background:var(--panel);border-radius:8px;padding:18px}
+/* alumno */
+.picker{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+select,button,textarea{font:inherit;font-size:16px;color:var(--ink)}
+select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.btn{min-height:44px;padding:8px 16px;border-radius:6px;border:1.5px solid var(--ink);background:var(--bg);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.tl{list-style:none;margin:12px 0 0;padding:0;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:4px 0 10px 18px;font-size:15px}
+.tl li::before{content:"";position:absolute;left:-7px;top:10px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--muted)}
+.tl li.ok::before{border-color:var(--ok);background:var(--ok)}
+.tl li.ko::before{border-color:var(--red);background:var(--red)}
+.tl li.gap::before{border-style:dashed}
+.tl li.day{padding-top:14px;font-weight:700;font-size:14px;color:var(--muted)}
+.tl li.day::before{display:none}
+.tl time{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:8px;white-space:nowrap}
+.recs{counter-reset:r;list-style:none;padding:0;margin:10px 0 0}
+.recs li{counter-increment:r;padding:10px 0 10px 40px;position:relative;border-bottom:1px solid var(--line)}
+.recs li::before{content:counter(r);position:absolute;left:0;top:10px;width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.recs b{display:block}
+.meter{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 48px;gap:10px;align-items:center;font-size:15px;margin:6px 0}
+.meter .bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden}.meter .bar i{display:block;height:100%;background:var(--ink)}
+.meter .v{text-align:right;font-variant-numeric:tabular-nums}
+/* modo alumno */
+.quiz{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;margin-top:18px}
+@media(max-width:900px){.quiz{grid-template-columns:minmax(0,1fr)}}
+.card{border:1.5px solid var(--ink);border-radius:10px;padding:clamp(16px,3vw,28px)}
+.q{font-size:clamp(20px,2.4vw,26px);font-weight:700;line-height:1.2;margin:6px 0 16px}
+.opt{display:block;width:100%;text-align:left;padding:12px 14px;margin:8px 0;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;min-height:48px}
+.opt:hover{border-color:var(--ink)}.opt[aria-pressed=true]{border-color:var(--red);background:var(--redsoft)}
+.opt.right{border-color:var(--ok);box-shadow:inset 4px 0 0 var(--ok)}.opt.wrong{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red)}
+.conf{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.conf button{flex:1 1 120px}
+.conf button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.fb{margin-top:12px;padding:12px 14px;border-radius:8px;background:var(--panel);font-size:15px}
+.hint{margin-top:10px;padding:10px 14px;border-left:3px solid var(--ink);background:var(--panel);font-size:15px}
+.prog{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:8px}.prog i{display:block;height:100%;background:var(--red);transition:width .3s}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+.log{font-size:14px;max-height:520px;overflow:auto;border-top:2px solid var(--ink)}
+.log div{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.log time{color:var(--muted);font-variant-numeric:tabular-nums}
+.log em{font-style:normal;font-weight:700}
+.note{font-size:14px;color:var(--muted);margin-top:14px}
+details{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+textarea{width:100%;min-height:140px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:14px;font-family:ui-monospace,monospace}
+.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="6" fill="#fff"/><path d="M3 16h6l2.5-6 4 12 3-9 2 3H27" fill="none" stroke="#c8102e" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mapa de aprendizaje · Curso RCP y DEA</div>
+  <nav class="tabs" aria-label="Vistas">
+    <a href="#cohorte">Grupo</a><a href="#alumno">Alumno</a><a href="#probar">Modo alumno</a><a href="#metodo">Qué medimos</a>
+  </nav>
+</div></header>
+
+<main>
+<!-- ============ GRUPO ============ -->
+<section class="view band" id="v-cohorte"><div class="wrap">
+  <h1 id="finding">Cargando…</h1>
+  <p class="mut" id="finding-sub"></p>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="sec">
+    <h2>Mapa de dominio: alumno × concepto</h2>
+    <p class="mut">Cuanto más rojo, menos dominado. Pulsa un nombre o una celda para abrir la trayectoria del alumno. ● = alumno en riesgo.</p>
+    <div class="heat" id="heat"></div>
+    <div class="legend"><span>Domina</span><span class="ramp"></span><span>No domina</span><span><i class="sw" style="background:repeating-linear-gradient(45deg,transparent 0 4px,var(--line) 4px 6px)"></i>Aún no lo ha trabajado</span></div>
+  </div>
+
+  <div class="grid2 sec">
+    <div>
+      <h2>Puntos de fricción</h2>
+      <p class="mut">Índice de dificultad por concepto: fallos, vídeos repetidos, pistas y tiempo extra.</p>
+      <div class="rows" id="friction"></div>
+    </div>
+    <div>
+      <h2>Embudo del curso</h2>
+      <p class="mut">Alumnos que llegan a cada módulo. Igual que un embudo de conversión web.</p>
+      <div class="rows" id="funnel"></div>
+    </div>
+  </div>
+
+  <div class="grid2 sec">
+    <div>
+      <h2>Confianza frente a acierto</h2>
+      <p class="mut">En primeros auxilios, quien cree saber y no sabe es el perfil que más preocupa.</p>
+      <div class="fig"><svg id="calib" role="img" aria-label="Dispersión de confianza declarada frente a porcentaje de acierto por alumno"></svg></div>
+    </div>
+    <div>
+      <h2>Errores conceptuales más repetidos</h2>
+      <p class="mut">Respuestas incorrectas elegidas con más frecuencia: guían qué reexplicar en el aula.</p>
+      <div class="scroll"><table class="stack" id="miscon"><thead><tr><th>Idea errónea</th><th>Concepto</th><th class="n">Alumnos</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>Perfiles de aprendizaje detectados</h2>
+    <p class="mut">Segmentos automáticos, como los segmentos de audiencia en marketing, con la acción que activa cada uno.</p>
+    <div class="scroll"><table class="stack" id="segs"><thead><tr><th>Perfil</th><th class="n">Alumnos</th><th>Cómo se detecta</th><th>Personalización que activa</th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <p class="note">Datos de ejemplo simulados (28 alumnos ficticios). Pega los tuyos abajo para verlos en el mapa.</p>
+  <details>
+    <summary>Cargar datos propios (CSV)</summary>
+    <p class="mut">Columnas: <code>alumno,grupo,concepto,dominio,confianza,repeticiones,pistas</code>. <code>concepto</code> es el número 1–10 o el nombre; <code>dominio</code> y <code>confianza</code> van de 0 a 1. Las tres últimas columnas son opcionales.</p>
+    <textarea id="csv" spellcheck="false">alumno,grupo,concepto,dominio,confianza,repeticiones,pistas
+Ana P.,Almacén,1,0.9,0.8,0,0
+Ana P.,Almacén,5,0.3,0.9,1,0
+Luis M.,Almacén,5,0.7,0.5,3,1
+Luis M.,Almacén,6,0.4,0.4,2,2</textarea>
+    <p><button class="btn" id="csv-load">Usar estos datos</button> <button class="btn" id="csv-reset">Volver a los de ejemplo</button> <span id="csv-msg" class="mut" role="status"></span></p>
+  </details>
+</div></section>
+
+<!-- ============ ALUMNO ============ -->
+<section class="view band" id="v-alumno"><div class="wrap">
+  <h1 id="al-title">Alumno</h1>
+  <p class="mut" id="al-sub"></p>
+  <div class="picker"><label for="al-sel">Alumno</label><select id="al-sel"></select><button class="btn" id="al-prev">Anterior</button><button class="btn" id="al-next">Siguiente</button></div>
+  <div class="kpis" id="al-kpis"></div>
+  <div class="grid2">
+    <div>
+      <h2>Ruta personalizada propuesta</h2>
+      <p class="mut">Generada con reglas a partir de su comportamiento. El formador valida antes de aplicarla.</p>
+      <ol class="recs" id="al-recs"></ol>
+      <div class="sec"><h2>Dominio por concepto</h2><div id="al-conc"></div></div>
+    </div>
+    <div>
+      <h2>Perfil</h2>
+      <div id="al-prof"></div>
+      <div class="sec"><h2>Trayectoria</h2><p class="mut">Como una grabación de sesión, pero de su aprendizaje.</p><ul class="tl" id="al-tl"></ul></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- ============ MODO ALUMNO ============ -->
+<section class="view band" id="v-probar"><div class="wrap">
+  <h1>Haz tú la mini-lección y mira cómo te mapea</h1>
+  <p class="mut">Seis preguntas del curso. A la derecha ves en directo cada señal que registra la herramienta: tiempos, dudas, cambios de respuesta, pistas, confianza y salidas de la pestaña.</p>
+  <div class="quiz">
+    <div class="card" id="qcard"></div>
+    <div><h2>Eventos registrados</h2><div class="log" id="log" aria-live="polite"></div>
+      <p><button class="btn" id="xapi" disabled>Copiar como xAPI</button> <span id="xapi-msg" class="mut" role="status"></span></p>
+      <p class="note">Nada sale de tu navegador. En un LMS real (Moodle, por ejemplo) estos eventos se enviarían como sentencias xAPI a un LRS.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- ============ MÉTODO ============ -->
+<section class="view band" id="v-metodo"><div class="wrap">
+  <h1>Lo que hace la analítica web, aplicado a cómo aprende cada alumno</h1>
+  <p class="mut">Cada herramienta de marketing tiene su equivalente formativo. El prototipo implementa las cinco.</p>
+  <div class="scroll sec"><table class="stack"><thead><tr><th>En marketing</th><th>En el aprendizaje</th><th>Qué responde</th></tr></thead><tbody>
+    <tr><td>Embudo de conversión</td><td>Embudo de módulos</td><td>¿En qué módulo se pierde la gente?</td></tr>
+    <tr><td>Mapa de calor de clics</td><td>Mapa de dominio alumno × concepto</td><td>¿Qué conceptos cuestan a quién?</td></tr>
+    <tr><td>Grabación de sesiones</td><td>Trayectoria del alumno</td><td>¿Qué hizo antes de fallar: repitió el vídeo, pidió pista, abandonó?</td></tr>
+    <tr><td>Segmentos de audiencia</td><td>Perfiles de aprendizaje</td><td>¿Quién necesita refuerzo, quién va sobrado, quién se confía?</td></tr>
+    <tr><td>Personalización y A/B</td><td>Ruta adaptada y test de formatos</td><td>¿Qué formato (vídeo, ficha, escenario) mejora el dominio?</td></tr>
+  </tbody></table></div>
+
+  <div class="sec"><h2>Eventos que captura</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Evento</th><th>Señal derivada</th><th>Para qué sirve</th></tr></thead><tbody>
+    <tr><td>Vídeo: reproducir, pausar, rebobinar un tramo</td><td>Repeticiones por concepto</td><td>Detectar explicaciones que no se entienden a la primera</td></tr>
+    <tr><td>Pregunta: tiempo hasta la primera respuesta</td><td>Duda</td><td>Diferenciar conocimiento seguro de tanteo</td></tr>
+    <tr><td>Pregunta: cambios de respuesta</td><td>Inseguridad</td><td>Señalar conceptos confusos aunque acabe acertando</td></tr>
+    <tr><td>Pregunta: opción elegida</td><td>Error conceptual concreto</td><td>Reexplicar justo la idea errónea, no todo el tema</td></tr>
+    <tr><td>Confianza declarada</td><td>Calibración</td><td>Encontrar exceso de confianza, el error más peligroso en una emergencia</td></tr>
+    <tr><td>Pista abierta</td><td>Necesidad de andamiaje</td><td>Ajustar cuánta ayuda dar</td></tr>
+    <tr><td>Sale de la pestaña, días sin entrar</td><td>Atención y riesgo de abandono</td><td>Recordatorios en el momento justo</td></tr>
+  </tbody></table></div></div>
+
+  <div class="grid2 sec">
+    <div><h2>Cómo personaliza</h2>
+      <p>Reglas transparentes, no una caja negra. Por ejemplo: si un alumno falla la profundidad de compresión y repite el vídeo, recibe un vídeo corto centrado en el gesto y se le marca para practicar con maniquí con feedback. Si responde «seguro» y falla, recibe escenarios con feedback inmediato. Si lleva más de 7 días sin entrar, una cápsula de 3 minutos del siguiente módulo.</p>
+      <p>El contenido online prepara; <b>la competencia se adquiere en la práctica presencial</b> con maniquí. La herramienta sirve para llegar a esa práctica sabiendo qué reforzar en cada alumno. Ante una emergencia real: llamar al 112.</p>
+      <p>Contenido técnico basado en las recomendaciones del Consejo Europeo de Resucitación (ERC) para soporte vital básico: compresiones en el centro del pecho, 5–6 cm de profundidad, 100–120 por minuto, relación 30:2 y uso del DEA en cuanto esté disponible.</p>
+    </div>
+    <div class="panel"><h2>Antes de usarlo con alumnos reales</h2>
+      <ul>
+        <li>Informar a los alumnos de qué se registra y para qué (RGPD, deber de información).</li>
+        <li>Base legal y finalidad exclusivamente formativa; revisar con quien sea delegado/a de protección de datos.</li>
+        <li>Minimizar: seudonimizar en los informes a la empresa cliente; la empresa ve resultados de grupo, no la trayectoria individual, salvo que se acuerde.</li>
+        <li>Ninguna decisión automática sobre aptitud o certificado: el perfil propone y el formador decide.</li>
+        <li>Plazo de conservación definido y borrado al terminar.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+</main>
+
+<script>
+{
+/* ---------- utilidades ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=x=>Math.round(x*100)+' %';
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const sig=x=>1/(1+Math.exp(-x));
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=rng(20261209);
+const gauss=()=>{let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const pick=a=>a[Math.floor(R()*a.length)];
+
+/* ---------- modelo del curso ---------- */
+const C=[
+ {s:'Seguridad de la escena',b:-1.3,err:'Acercarse sin comprobar si la zona es segura',act:'Escenario interactivo de 2 min: identificar riesgos antes de acercarse.'},
+ {s:'Respiración normal vs. agónica',b:.7,err:'Tomar las boqueadas por respiración normal y no iniciar RCP',act:'Vídeo comparativo de respiración normal frente a respiración agónica y 3 casos de decisión.'},
+ {s:'Llamar al 112',b:-1.0,err:'Retrasar la llamada al 112 para seguir valorando',act:'Simulación de llamada al 112: qué decir y activar el altavoz para seguir instrucciones.'},
+ {s:'Posición de las manos',b:-.2,err:'Colocar las manos sobre el lado izquierdo del pecho',act:'Infografía de colocación en el centro del pecho y comprobación en la práctica presencial.'},
+ {s:'Profundidad 5–6 cm',b:1.0,err:'Comprimir solo 2–3 cm por miedo a hacer daño',act:'Vídeo de 60 s centrado en el gesto (brazos rectos, peso del cuerpo) y práctica con maniquí con feedback de profundidad.'},
+ {s:'Ritmo 100–120 por minuto',b:.75,err:'Ritmo lento, de 60–80 compresiones por minuto',act:'Ejercicio con metrónomo a 110 por minuto y maniquí con feedback de ritmo en el aula.'},
+ {s:'Relación 30:2',b:-.1,err:'Usar 15:2 en adultos',act:'Tarjeta de repaso 30:2 y recordatorio de que, si no sabe o no quiere ventilar, haga solo compresiones.'},
+ {s:'Uso del DEA',b:.25,err:'Esperar a la ambulancia para usar el DEA',act:'Demostración guiada del DEA: encender y seguir las instrucciones de voz en cuanto llegue.'},
+ {s:'Posición lateral de seguridad',b:.1,err:'Poner en PLS a quien no respira con normalidad',act:'Árbol de decisión: no responde y respira con normalidad → PLS; si no, RCP.'},
+ {s:'Atragantamiento',b:.45,err:'Golpear la espalda mientras la víctima tose con fuerza',act:'Vídeo de atragantamiento: animar a toser; si la tos no es eficaz, 5 golpes en la espalda y 5 compresiones abdominales.'}
+];
+const L=[{n:'M1 Cadena de supervivencia',c:[0]},{n:'M2 Valoración y 112',c:[1,2]},{n:'M3 Compresiones',c:[3,4,5]},{n:'M4 Ventilaciones',c:[6]},{n:'M5 Desfibrilador (DEA)',c:[7]},{n:'M6 Posición lateral',c:[8]},{n:'M7 Atragantamiento',c:[9]},{n:'M8 Evaluación final',c:[]}];
+const STY={video:'vídeo',lectura:'lectura',practica:'casos prácticos'};
+
+/* ---------- alumnos simulados ---------- */
+const NAMES=['Lucía R.','Marcos G.','Elena F.','Javier T.','Carmen L.','Sergio V.','Nuria P.','Pablo D.','Irene S.','Raúl M.','Sara B.','Adrián C.','Marta H.','Diego N.','Alba O.','Hugo E.','Paula J.','Iván Q.','Laura K.','Óscar A.','Rocío Z.','Daniel U.','Noelia I.','Rubén Y.','Clara X.','Andrés W.','Beatriz G.','Tomás R.'];
+const GROUPS=['Almacén logístico','Oficinas','Centro educativo','Club deportivo'];
+function simulate(){
+  return NAMES.map((name,i)=>{
+    const a=gauss()*.9, bias=gauss()*.18+(i%7===2?.28:0)-(i%9===4?.25:0), speed=.7+R()*.8;
+    const style=pick(Object.keys(STY));
+    let reach=0;
+    for(let l=1;l<L.length;l++){const stay=.95-(l===3?.12:0)-(l===5?.07:0)-(a<-.7?.07:0);if(R()<stay)reach=l;else break}
+    const done=reach===L.length-1&&R()<.9;
+    const idle=done?1+Math.floor(R()*12):2+Math.floor(R()*22);
+    const cs=C.map((c,k)=>{
+      const lk=L.findIndex(x=>x.c.includes(k));
+      if(lk>reach)return null;
+      const p=sig(1.6*(a-c.b)+.7);
+      const m=clamp(p+gauss()*.07,.03,.98);
+      return{m,conf:clamp(m+bias+gauss()*.08,.05,.98),rep:Math.max(0,Math.round((1-m)*3+(style==='video'?1:0)+R()-.6)),hint:Math.max(0,Math.round((1-m)*2.2*R()*1.4)),t:speed*(1+(1-m)*.9),miss:m<.6&&R()<.85};
+    });
+    return{id:'s'+i,name,group:GROUPS[i%4],style,speed,reach,done,idle,cs};
+  });
+}
+let LEARN=simulate(), SAMPLE=true;
+let you=null; try{you=JSON.parse(localStorage.getItem('mapaAprendizaje.tu')||'null')}catch(e){}
+const all=()=>you?[you,...LEARN]:LEARN;
+
+/* ---------- métricas ---------- */
+function stats(s){
+  const v=s.cs.filter(Boolean);
+  const avg=f=>v.length?v.reduce((t,x)=>t+f(x),0)/v.length:0;
+  const m=avg(x=>x.m),conf=avg(x=>x.conf),rep=avg(x=>x.rep),hint=avg(x=>x.hint),t=avg(x=>x.t||1);
+  const gap=conf-m;
+  const tags=[];
+  if(gap>.13)tags.push('over');
+  if(gap<-.13)tags.push('under');
+  if(rep>=2)tags.push('replay');
+  if((s.speed||1)<.9&&m<.62)tags.push('rush');
+  if(!s.done&&s.idle>7)tags.push('drop');
+  if(m>=.8&&!tags.length)tags.push('solid');
+  const risk=(!s.done&&s.idle>7)||m<.45;
+  return{m,conf,rep,hint,t,gap,tags,risk,n:v.length};
+}
+const SEG={
+ over:{n:'Exceso de confianza',how:'Confianza declarada más de 13 puntos por encima de su acierto',act:'Escenarios con confianza declarada y feedback inmediato; prioridad en la práctica con maniquí.'},
+ under:{n:'Infraconfianza',how:'Acierta bastante más de lo que cree',act:'Práctica guiada y mensajes de capacidad: sabe más de lo que piensa.'},
+ replay:{n:'Repite vídeos',how:'Dos o más repeticiones de vídeo por concepto',act:'Ofrecer el mismo contenido en otro formato: ficha visual o caso práctico.'},
+ rush:{n:'Va rápido y salta detalles',how:'Tiempo por debajo de la media y dominio bajo',act:'Pregunta de control antes de avanzar de módulo.'},
+ drop:{n:'Riesgo de abandono',how:'Más de 7 días sin entrar y curso sin terminar',act:'Recordatorio con cápsula de 3 minutos del módulo donde se quedó.'},
+ solid:{n:'Dominio sólido',how:'Dominio medio del 80 % o más, sin otras alertas',act:'Contenido avanzado opcional y propuesta de reciclaje a los 12 meses.'}
+};
+function conceptStats(){
+  return C.map((c,k)=>{
+    const v=all().map(s=>s.cs[k]).filter(Boolean);
+    if(!v.length)return{k,n:0,diff:0,fail:0,rep:0,hint:0};
+    const a=f=>v.reduce((t,x)=>t+f(x),0)/v.length;
+    const fail=v.filter(x=>x.m<.6).length/v.length, rep=a(x=>x.rep), hint=a(x=>x.hint), t=a(x=>x.t||1);
+    return{k,n:v.length,fail,rep,hint,diff:clamp(.55*(1-a(x=>x.m))+.15*rep/3+.15*hint/2+.15*clamp(t-1)),miss:v.filter(x=>x.miss).length};
+  });
+}
+const heatBg=m=>`rgba(var(--rgb),${(.06+.89*(1-m)).toFixed(2)})`;
+
+/* ---------- vista grupo ---------- */
+function renderCohort(){
+  const S=all(), st=S.map(stats), cst=conceptStats();
+  const top=[...cst].sort((a,b)=>b.diff-a.diff)[0];
+  const reachN=L.map((_,l)=>S.filter(s=>s.reach>=l).length);
+  let dropAt=1,dropV=0;for(let l=1;l<L.length;l++){const d=(reachN[l-1]-reachN[l])/Math.max(1,reachN[l-1]);if(d>dropV){dropV=d;dropAt=l}}
+  $('#finding').textContent=`«${C[top.k].s}» es el mayor punto de fricción: ${pct(top.fail)} de quienes lo han trabajado no lo domina`;
+  $('#finding-sub').textContent=`La mayor fuga del embudo está al pasar a ${L[dropAt].n.replace(/^M\d /,'')} (${pct(dropV)} no continúa). ${SAMPLE?'Datos de ejemplo simulados.':'Datos cargados por ti.'}`;
+  const done=S.filter(s=>s.done).length, risk=st.filter(x=>x.risk).length, over=st.filter(x=>x.tags.includes('over')).length;
+  $('#kpis').innerHTML=[
+    [S.length,'alumnos'],[pct(done/S.length),'terminan el curso'],[pct(st.reduce((t,x)=>t+x.m,0)/S.length),'dominio medio'],
+    [risk,'alumnos en riesgo',1],[over,'con exceso de confianza',over>0]
+  ].map(([b,s,a])=>`<div class="kpi${a?' alert':''}"><b>${esc(b)}</b><span>${s}</span></div>`).join('');
+  // mapa de calor
+  const h=$('#heat');h.style.gridTemplateColumns=`minmax(${innerWidth<600?76:110}px,170px) repeat(${C.length},minmax(${innerWidth<600?22:26}px,1fr))`;
+  h.innerHTML='<span></span>'+C.map((c,k)=>`<span class="hd" title="${esc(c.s)}">${k+1}. ${esc(c.s)}</span>`).join('')+
+   S.map((s,i)=>`<button class="nm${st[i].risk?' risk':''}" data-id="${esc(s.id)}" title="${esc(s.group)}">${esc(s.name)}</button>`+
+     s.cs.map((x,k)=>x?`<button class="c" data-id="${esc(s.id)}" style="background:${heatBg(x.m)}" title="${esc(s.name)} · ${esc(C[k].s)}: dominio ${pct(x.m)}, ${x.rep} repeticiones, ${x.hint} pistas" aria-label="${esc(s.name)}, ${esc(C[k].s)}, dominio ${pct(x.m)}"></button>`:`<span class="c na" title="${esc(s.name)} · ${esc(C[k].s)}: sin trabajar"></span>`).join('')).join('');
+  // fricción
+  const mx=Math.max(...cst.map(c=>c.diff),.01);
+  $('#friction').innerHTML=[...cst].sort((a,b)=>b.diff-a.diff).map((c,i)=>`<div class="row"><span>${esc(C[c.k].s)}</span><span class="bar"><i class="${i<2?'hot':''}" style="width:${(c.diff/mx*100).toFixed(1)}%"></i></span><span class="v">${Math.round(c.diff*100)}</span></div>`).join('');
+  // embudo
+  $('#funnel').innerHTML=L.map((l,i)=>{const d=i?(reachN[i-1]-reachN[i]):0;return`<div class="row"><span>${esc(l.n)}${i===dropAt?' <span class="drop">mayor fuga</span>':''}</span><span class="bar"><i class="${i===dropAt?'hot':''}" style="width:${(reachN[i]/Math.max(1,reachN[0])*100).toFixed(1)}%"></i></span><span class="v">${reachN[i]}${d?` <small>−${d}</small>`:''}</span></div>`}).join('');
+  // errores conceptuales
+  $('#miscon tbody').innerHTML=[...cst].filter(c=>c.miss).sort((a,b)=>b.miss-a.miss).slice(0,6).map(c=>`<tr><td>${esc(C[c.k].err)}</td><td>${esc(C[c.k].s)}</td><td class="n">${c.miss} de ${c.n}</td></tr>`).join('')||'<tr><td colspan="3">Sin datos de respuestas incorrectas.</td></tr>';
+  // segmentos
+  $('#segs tbody').innerHTML=Object.entries(SEG).map(([k,g])=>{const n=st.filter(x=>x.tags.includes(k)).length;return`<tr><td><span class="tag${k==='over'||k==='drop'?' red':''}">${g.n}</span></td><td class="n">${n}</td><td>${g.how}</td><td>${g.act}</td></tr>`}).join('');
+  drawCalib();
+}
+const calib=$('#calib');
+function drawCalib(){
+  const W=calib.clientWidth,H=calib.clientHeight;if(!W)return;
+  const S=all(),st=S.map(stats),p={l:W<520?34:48,r:12,t:12,b:40};
+  const X=v=>p.l+v*(W-p.l-p.r),Y=v=>H-p.b-v*(H-p.t-p.b);
+  let g=`<rect x="${X(.5)}" y="${Y(.5)}" width="${X(1)-X(.5)}" height="${Y(0)-Y(.5)}" fill="rgba(var(--rgb),.08)"/>`;
+  g+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="4 4"/>`;
+  [0,.5,1].forEach(v=>{g+=`<text x="${X(v)}" y="${H-p.b+18}" font-size="13" text-anchor="middle" fill="currentColor" opacity=".6">${v*100}%</text><text x="${p.l-6}" y="${Y(v)+4}" font-size="13" text-anchor="end" fill="currentColor" opacity=".6">${v*100}%</text>`});
+  g+=`<text x="${(X(0)+X(1))/2}" y="${H-4}" font-size="13" text-anchor="middle" fill="currentColor" opacity=".75">Confianza declarada →</text>`;
+  g+=`<text x="${X(1)-6}" y="${Y(0)-8}" font-size="13" text-anchor="end" fill="rgb(var(--rgb))" font-weight="600">Exceso de confianza</text>`;
+  g+=`<text x="${X(0)+6}" y="${Y(1)+16}" font-size="13" fill="currentColor" opacity=".7">Acierto ↑ · infraconfianza</text>`;
+  st.forEach((x,i)=>{const o=x.tags.includes('over');g+=`<circle cx="${X(x.conf)}" cy="${Y(x.m)}" r="${S[i]===you?8:6}" fill="${o?'rgb(var(--rgb))':'currentColor'}" fill-opacity="${o?.9:.45}" stroke="var(--bg)" stroke-width="1.5" data-id="${esc(S[i].id)}" style="cursor:pointer"><title>${esc(S[i].name)}: confianza ${pct(x.conf)}, acierto ${pct(x.m)}</title></circle>`;if(S[i]===you)g+=`<text x="${X(x.conf)+11}" y="${Y(x.m)+4}" font-size="13" font-weight="700" fill="currentColor">Tú</text>`});
+  calib.innerHTML=g;
+}
+const ro=new ResizeObserver(drawCalib);ro.observe(calib);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-id]');if(t&&t.closest('#v-cohorte')){cur=t.dataset.id;location.hash='alumno'}});
+
+/* ---------- vista alumno ---------- */
+let cur=null;
+function journey(s){
+  const r=rng(s.id.split('').reduce((t,c)=>t*31+c.charCodeAt(0),7));
+  if(s.log)return s.log;
+  const out=[],gaps=L.map((_,l)=>l?1+Math.floor(r()*4):0);
+  for(let l=0;l<=s.reach;l++){
+    const ago=s.idle+gaps.slice(l+1,s.reach+1).reduce((t,g)=>t+g,0);
+    out.push({cls:'day',txt:`Sesión · ${ago?'hace '+ago+(ago>1?' días':' día'):'hoy'}`});
+    let min=Math.floor(r()*50)+9*60;const tm=()=>{min+=1+Math.floor(r()*6);return`${String(Math.floor(min/60)%24).padStart(2,'0')}:${String(min%60).padStart(2,'0')}`};
+    out.push({t:tm(),txt:`Empieza ${L[l].n}`});
+    for(const k of L[l].c){const x=s.cs[k];if(!x)continue;
+      out.push({t:tm(),txt:`Vídeo «${C[k].s}»${x.rep?` · repite el tramo central ${x.rep} ${x.rep>1?'veces':'vez'}`:''}`,cls:x.rep>1?'gap':''});
+      if(x.hint)out.push({t:tm(),txt:`Abre ${x.hint>1?x.hint+' pistas':'una pista'}`});
+      if(x.miss){out.push({t:tm(),txt:`Falla: «${C[k].err}»`,cls:'ko'});out.push({t:tm(),txt:x.m>.45?'Reintenta y acierta':'Reintenta y vuelve a fallar',cls:x.m>.45?'ok':'ko'})}
+      else out.push({t:tm(),txt:`Acierta a la primera${x.conf<.5?' (declara que duda)':''}`,cls:'ok'});
+    }
+    if(l===s.reach&&!s.done&&l<L.length-1)out.push({t:tm(),txt:`Sale a mitad de ${L[l].n}`,cls:'ko'});
+  }
+  if(s.done)out.push({t:'',txt:'Completa la evaluación final',cls:'ok'});
+  out.push({cls:'day',txt:s.done?`Último acceso hace ${s.idle} días`:`Sin actividad desde hace ${s.idle} días`});
+  return out;
+}
+function recsFor(s,x){
+  const weak=s.cs.map((c,k)=>c&&{k,m:c.m}).filter(Boolean).sort((a,b)=>a.m-b.m).filter(c=>c.m<.7).slice(0,2);
+  const out=[];
+  if(x.tags.includes('drop')&&!s.done)out.push(['Reactivar',`${SEG.drop.act} Siguiente paso: ${L[Math.min(s.reach,L.length-1)].n}.`]);
+  weak.forEach(w=>out.push([`Reforzar «${C[w.k].s}» (dominio ${pct(w.m)})`,C[w.k].act+(s.style?` Formato preferente: ${STY[s.style]}.`:'')]));
+  ['over','under','replay','rush'].forEach(t=>{if(x.tags.includes(t))out.push([SEG[t].n,SEG[t].act])});
+  if(!out.length)out.push(['Mantener',SEG.solid.act]);
+  out.push(['Práctica presencial','Llevar al aula este perfil: el formador revisa con maniquí los conceptos marcados en rojo. La competencia en RCP se certifica en la práctica, no online.']);
+  return out;
+}
+function renderLearner(){
+  const S=all();if(!S.length)return;
+  if(!S.find(s=>s.id===cur))cur=(you||S[0]).id;
+  const s=S.find(v=>v.id===cur),x=stats(s);
+  $('#al-sel').innerHTML=S.map(v=>`<option value="${esc(v.id)}"${v.id===cur?' selected':''}>${esc(v.name)} · ${esc(v.group)}</option>`).join('');
+  $('#al-title').textContent=x.tags.length?`${s.name}: ${x.tags.map(t=>SEG[t].n.toLowerCase()).join(', ')}`:`${s.name}: progreso sin alertas`;
+  $('#al-sub').textContent=`${s.group}${s.style?` · aprende mejor con ${STY[s.style]}`:''} · ${s.done?'curso terminado':'llega hasta '+L[s.reach].n}${s===you?' · resultado de tu mini-lección':''}`;
+  $('#al-kpis').innerHTML=[[pct(x.m),'dominio medio'],[pct(x.conf),'confianza declarada'],[(x.gap>0?'+':'')+Math.round(x.gap*100)+' pts','desajuste confianza–acierto',x.gap>.13],[x.rep.toFixed(1),'repeticiones de vídeo por concepto'],[s.idle+' d','desde el último acceso',!s.done&&s.idle>7]].map(([b,t,a])=>`<div class="kpi${a?' alert':''}"><b>${esc(b)}</b><span>${t}</span></div>`).join('');
+  $('#al-recs').innerHTML=recsFor(s,x).map(([b,t])=>`<li><b>${esc(b)}</b>${esc(t)}</li>`).join('');
+  $('#al-conc').innerHTML=C.map((c,k)=>{const v=s.cs[k];return`<div class="meter"><span>${esc(c.s)}</span><span class="bar"><i style="width:${v?(v.m*100).toFixed(0):0}%;background:${v&&v.m<.6?'var(--red)':'var(--ink)'}"></i></span><span class="v">${v?pct(v.m):'—'}</span></div>`}).join('');
+  $('#al-prof').innerHTML=(x.tags.length?x.tags.map(t=>`<span class="tag${t==='over'||t==='drop'?' red':''}">${SEG[t].n}</span>`).join(''):'<span class="tag">Sin alertas</span>')+
+   `<div class="meter"><span>Ritmo</span><span class="bar"><i style="width:${(clamp(1/((x.t||1)*1.3))*100).toFixed(0)}%"></i></span><span class="v">${x.t<1?'rápido':x.t<1.3?'medio':'pausado'}</span></div>`+
+   `<div class="meter"><span>Pistas por concepto</span><span class="bar"><i style="width:${clamp(x.hint/3)*100}%"></i></span><span class="v">${x.hint.toFixed(1)}</span></div>`;
+  $('#al-tl').innerHTML=journey(s).map(e=>`<li class="${e.cls||''}">${e.t?`<time>${esc(e.t)}</time>`:''}${esc(e.txt)}</li>`).join('');
+}
+$('#al-sel').addEventListener('change',e=>{cur=e.target.value;renderLearner()});
+const step=d=>{const S=all(),i=S.findIndex(s=>s.id===cur);cur=S[(i+d+S.length)%S.length].id;renderLearner()};
+$('#al-prev').addEventListener('click',()=>step(-1));$('#al-next').addEventListener('click',()=>step(1));
+
+/* ---------- modo alumno ---------- */
+const Q=[
+ {k:0,q:'Ves a una persona tendida en el suelo de un almacén. ¿Qué haces primero?',o:['Empezar compresiones de inmediato','Comprobar que la zona es segura para ti y para la víctima','Moverla a un sitio más cómodo'],a:1,h:'Antes de ayudar, protégete: si te conviertes en otra víctima, nadie ayuda.',x:'Primero, seguridad: mira si hay tráfico, cables, máquinas en marcha o productos peligrosos.'},
+ {k:1,q:'No responde y hace boqueadas lentas y ruidosas de vez en cuando. ¿Qué significa?',o:['Respira: la pongo en posición lateral de seguridad','No respira con normalidad: llamo al 112 e inicio RCP','Espero un minuto para ver cómo evoluciona'],a:1,h:'Las boqueadas (respiración agónica) son frecuentes en los primeros minutos de una parada.',x:'La respiración agónica no es respiración normal. Si no responde y no respira con normalidad: 112 y RCP.'},
+ {k:4,q:'¿Con qué profundidad hay que comprimir el pecho de un adulto?',o:['2–3 cm','5–6 cm','8–10 cm'],a:1,h:'Usa el peso de tu cuerpo, con los brazos rectos.',x:'Entre 5 y 6 cm. La mayoría de las personas se queda corta por miedo a hacer daño; la práctica con maniquí ayuda a calibrarlo.'},
+ {k:5,q:'¿A qué ritmo?',o:['60–80 por minuto','100–120 por minuto','140–160 por minuto'],a:1,h:'Casi dos compresiones por segundo.',x:'Entre 100 y 120 por minuto, dejando que el pecho se reexpanda del todo entre compresiones.'},
+ {k:7,q:'Un compañero llega con un desfibrilador (DEA). ¿Qué hacéis?',o:['Esperar a la ambulancia: solo lo usa personal sanitario','Encenderlo cuanto antes y seguir sus instrucciones de voz','Usarlo solo si la RCP no funciona tras 10 minutos'],a:1,h:'El DEA está diseñado para que lo use cualquier persona.',x:'En cuanto llegue: enciéndelo y sigue sus instrucciones. Minimiza las pausas en las compresiones.'},
+ {k:9,q:'Alguien se atraganta comiendo, pero tose con fuerza. ¿Qué haces?',o:['Darle golpes en la espalda enseguida','Animarle a seguir tosiendo y vigilar','Darle agua'],a:1,h:'Si la tos es eficaz, su cuerpo ya está haciendo lo correcto.',x:'Anímale a toser. Solo si la tos deja de ser eficaz: 5 golpes en la espalda y 5 compresiones abdominales, alternando.'}
+];
+const CONF=[['seguro','Estoy seguro/a',.9],['dudo','Dudo',.6],['adivino','Lo adivino',.3]];
+let qi=0,qs,t0,ev=[],res=[];
+const now=()=>(performance.now()-t0)/1000;
+function logE(type,detail,extra={}){ev.push({t:now(),type,detail,q:qi,...extra});const d=document.createElement('div');d.innerHTML=`<time>${now().toFixed(1)} s</time><span><em>${esc(type)}</em> · ${esc(detail)}</span>`;const lg=$('#log');lg.prepend(d)}
+function startQuiz(){qi=0;ev=[];res=[];t0=performance.now();$('#log').innerHTML='';$('#xapi').disabled=true;logE('inicio','Empieza la mini-lección');showQ()}
+function showQ(){
+  const q=Q[qi];qs={shown:now(),first:null,choice:null,changes:0,hint:false,conf:null,done:false};
+  $('#qcard').innerHTML=`<div class="prog"><i style="width:${qi/Q.length*100}%"></i></div><small>Pregunta ${qi+1} de ${Q.length} · ${esc(C[q.k].s)}</small>
+   <p class="q">${esc(q.q)}</p>${q.o.map((o,i)=>`<button class="opt" data-o="${i}" aria-pressed="false">${esc(o)}</button>`).join('')}
+   <p class="mut" style="margin-top:14px">¿Cómo de seguro/a estás?</p><div class="conf">${CONF.map(c=>`<button class="btn" data-c="${c[0]}" aria-pressed="false">${c[1]}</button>`).join('')}</div>
+   <div id="hintbox"></div><div id="fb"></div>
+   <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="b-hint">Ver pista</button><button class="btn pri" id="b-check" disabled>Comprobar</button></p>`;
+  logE('pregunta',`Ve la pregunta ${qi+1}`);
+}
+function ready(){const b=$('#b-check');if(b)b.disabled=qs.choice===null||!qs.conf||qs.done}
+$('#qcard').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const q=Q[qi];
+  if(t.dataset.o!==undefined&&!qs.done){const o=+t.dataset.o;
+    if(qs.first===null){qs.first=now()-qs.shown;logE('primera respuesta',`Tarda ${qs.first.toFixed(1)} s en elegir`)}
+    else if(o!==qs.choice){qs.changes++;logE('cambio de respuesta',`Cambia a «${q.o[o]}»`)}
+    qs.choice=o;document.querySelectorAll('.opt').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.o===o)));ready()}
+  else if(t.dataset.c&&!qs.done){qs.conf=t.dataset.c;document.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',String(b===t)));logE('confianza',CONF.find(c=>c[0]===qs.conf)[1]);ready()}
+  else if(t.id==='b-hint'&&!qs.hint){qs.hint=true;$('#hintbox').innerHTML=`<div class="hint">${esc(q.h)}</div>`;t.disabled=true;logE('pista','Abre la pista')}
+  else if(t.id==='b-check'){qs.done=true;const ok=qs.choice===q.a;const dur=now()-qs.shown;
+    document.querySelectorAll('.opt').forEach(b=>{const o=+b.dataset.o;if(o===q.a)b.classList.add('right');else if(o===qs.choice)b.classList.add('wrong')});
+    $('#fb').innerHTML=`<div class="fb"><b>${ok?'Correcto.':'No es correcto.'}</b> ${esc(q.x)}</div>`;
+    logE(ok?'acierto':'fallo',ok?`Acierta en ${dur.toFixed(1)} s`:`Elige «${q.o[qs.choice]}»`,{ok,dur});
+    if(!ok&&qs.conf==='seguro')logE('alerta','Seguro/a y falla: señal de exceso de confianza');
+    res.push({k:q.k,ok,conf:qs.conf,hint:qs.hint,changes:qs.changes,first:qs.first,dur,choice:qs.choice});
+    t.remove();const n=document.createElement('button');n.className='btn pri';n.id='b-next';n.textContent=qi<Q.length-1?'Siguiente':'Ver mi mapa';$('#b-hint').after(n);n.focus()}
+  else if(t.id==='b-next'){qi++;if(qi<Q.length)showQ();else finish()}
+  else if(t.id==='b-restart')startQuiz();
+  else if(t.id==='b-see'){cur='you';location.hash='alumno'}
+});
+document.addEventListener('visibilitychange',()=>{if(location.hash==='#probar'&&t0&&qs&&!qs.done)logE(document.hidden?'sale de la pestaña':'vuelve',document.hidden?'Deja la lección':'Vuelve a la lección')});
+function finish(){
+  const cv=Object.fromEntries(CONF.map(c=>[c[0],c[2]]));
+  const cs=C.map((_,k)=>{const r=res.find(x=>x.k===k);if(!r)return null;const m=r.ok?(r.changes||r.hint?.7:.9):(r.hint?.2:.3);return{m,conf:cv[r.conf],rep:r.changes,hint:r.hint?1:0,t:clamp(r.dur/20,.5,2),miss:!r.ok}});
+  const log=[{cls:'day',txt:'Mini-lección · hoy'},...res.map((r,i)=>({t:`P${i+1}`,txt:`${C[r.k].s}: ${r.ok?'acierta':'falla, elige «'+Q[i].o[r.choice]+'»'} en ${r.dur.toFixed(0)} s · ${CONF.find(c=>c[0]===r.conf)[1].toLowerCase()}${r.hint?' · con pista':''}${r.changes?` · cambia ${r.changes} ${r.changes>1?'veces':'vez'}`:''}`,cls:r.ok?'ok':'ko'}))];
+  const med=[...res.map(r=>r.dur)].sort((a,b)=>a-b)[Math.floor(res.length/2)];
+  you={id:'you',name:'Tú',group:'Mini-lección',style:null,speed:clamp(med/15,.5,1.5),reach:L.length-1,done:true,idle:0,cs,log};
+  try{localStorage.setItem('mapaAprendizaje.tu',JSON.stringify(you))}catch(e){}
+  const x=stats(you),ok=res.filter(r=>r.ok).length,over=res.filter(r=>!r.ok&&r.conf==='seguro').length;
+  logE('fin',`Termina: ${ok} de ${Q.length} aciertos`);
+  $('#qcard').innerHTML=`<div class="prog"><i style="width:100%"></i></div><p class="q">${ok} de ${Q.length} aciertos${over?` · ${over} con exceso de confianza`:''}</p>
+   <p>Tiempo mediano por pregunta: <b>${med.toFixed(0)} s</b>. Pistas: <b>${res.filter(r=>r.hint).length}</b>. Cambios de respuesta: <b>${res.reduce((t,r)=>t+r.changes,0)}</b>.</p>
+   <p>Perfil: ${x.tags.length?x.tags.map(t=>`<span class="tag${t==='over'?' red':''}">${SEG[t].n}</span>`).join(''):'<span class="tag">Sin alertas</span>'}</p>
+   <p>Primera recomendación: <b>${esc(recsFor(you,x)[0][0])}</b>. ${esc(recsFor(you,x)[0][1])}</p>
+   <p class="mut">Ya apareces como «Tú» en el mapa del grupo y en el gráfico de confianza. Recuerda: esto no sustituye a la práctica presencial; ante una emergencia, llama al 112.</p>
+   <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="b-see">Ver mi ruta personalizada</button><button class="btn" id="b-restart">Repetir</button></p>`;
+  $('#xapi').disabled=false;
+}
+$('#xapi').addEventListener('click',async()=>{
+  const base=new Date(Date.now()-ev.at(-1).t*1000);
+  const st=ev.filter(e=>['acierto','fallo','pista','confianza','cambio de respuesta','sale de la pestaña'].includes(e.type)).map(e=>({
+    actor:{objectType:'Agent',account:{homePage:'https://ejemplo.org',name:'alumno-demo'}},
+    verb:{id:e.type==='acierto'||e.type==='fallo'?'http://adlnet.gov/expapi/verbs/answered':e.type==='pista'?'http://id.tincanapi.com/verb/viewed':'http://adlnet.gov/expapi/verbs/interacted',display:{es:e.type}},
+    object:{id:`https://ejemplo.org/curso-rcp/preguntas/${(e.q??0)+1}`,definition:{name:{es:C[Q[Math.min(e.q??0,Q.length-1)].k].s}}},
+    result:e.ok!==undefined?{success:e.ok,duration:`PT${e.dur.toFixed(1)}S`}:{extensions:{'https://ejemplo.org/xapi/detalle':e.detail}},
+    timestamp:new Date(base.getTime()+e.t*1000).toISOString()}));
+  try{await navigator.clipboard.writeText(JSON.stringify(st,null,2));$('#xapi-msg').textContent=`${st.length} sentencias copiadas.`}catch(err){$('#xapi-msg').textContent='Tu navegador no permite copiar aquí.'}
+});
+
+/* ---------- CSV propio ---------- */
+$('#csv-load').addEventListener('click',()=>{
+  const lines=$('#csv').value.trim().split(/\r?\n/).filter(Boolean);
+  const hd=lines.shift().split(',').map(s=>s.trim().toLowerCase());const col=n=>hd.indexOf(n);
+  if(col('alumno')<0||col('concepto')<0||col('dominio')<0){$('#csv-msg').textContent='Faltan columnas: alumno, concepto y dominio son obligatorias.';return}
+  const map=new Map();let bad=0;
+  for(const ln of lines){const f=ln.split(',').map(s=>s.trim());const nm=f[col('alumno')];let k=parseInt(f[col('concepto')],10)-1;
+    if(isNaN(k))k=C.findIndex(c=>c.s.toLowerCase()===String(f[col('concepto')]).toLowerCase());
+    const m=parseFloat(f[col('dominio')]);if(!nm||k<0||k>=C.length||isNaN(m)){bad++;continue}
+    if(!map.has(nm))map.set(nm,{id:'c'+map.size,name:nm,group:col('grupo')>=0?f[col('grupo')]||'—':'—',style:null,speed:1,reach:0,done:false,idle:0,cs:C.map(()=>null),log:[{cls:'day',txt:'Datos importados: sin trayectoria de eventos'}]});
+    const s=map.get(nm),num=(n,d)=>{const v=parseFloat(f[col(n)]);return col(n)>=0&&!isNaN(v)?v:d};
+    s.cs[k]={m:clamp(m),conf:clamp(num('confianza',m)),rep:num('repeticiones',0),hint:num('pistas',0),t:1,miss:m<.6};
+    s.reach=Math.max(s.reach,L.findIndex(x=>x.c.includes(k)));
+  }
+  if(!map.size){$('#csv-msg').textContent='No se ha podido leer ninguna fila.';return}
+  LEARN=[...map.values()];SAMPLE=false;cur=null;renderCohort();$('#csv-msg').textContent=`${map.size} alumnos cargados${bad?`, ${bad} filas ignoradas`:''}.`;
+});
+$('#csv-reset').addEventListener('click',()=>{location.reload()});
+
+/* ---------- navegación ---------- */
+const VIEWS=['cohorte','alumno','probar','metodo'];
+function route(){
+  const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cohorte';
+  VIEWS.forEach(n=>$('#v-'+n).classList.toggle('on',n===v));
+  document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(v==='cohorte')renderCohort();
+  if(v==='alumno')renderLearner();
+  if(v==='probar'&&!t0)startQuiz();
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+route();
+}
+</script>
+</body>
+</html>
